@@ -19,18 +19,18 @@
 对照 `sakurai-feel`、`disney-12` 与 `minigame-qa` 核查，下列为当前可感知的细节缺口：
 
 ### 1. 庆祝演出与正反馈升级
-- [ ] **结算数字滚动**：当前 [overlays.ts](../src/scenes/overlays.ts) 结算页 `我方 X% vs Y%` 为静态直出，建议按 `resultAnimSec` 前 `0.45s` 做 `easeOut` 数字跳动计数，新纪录增加明显贴纸盖章演出。
-- [ ] **失败重开节奏**：确认败局界面到点击“再来一局”恢复可操作耗时 **≤ 2 秒**，且状态（`knockbackTimerSec`、`photoFlashSec`、`assistEnabled`）完全清零无残留。
+- [x] **结算数字滚动**：[overlays.ts](../src/scenes/overlays.ts) 结算页 `我方 X% vs Y%` 与无尽分数按 `resultAnimSec` 前 `0.48s` 做 `easeOutCubic` 滚动跳动，卡片入场带 `easeOutBack` 微弹性，无尽破纪录显示 `🎉 历史新高！` 贴纸徽章。
+- [x] **失败重开节奏**：败局点击“再来一局”立即重建确定性世界，状态（`knockbackTimerSec`、`photoFlashSec`、`assistEnabled`）完全清零无残留，耗时 **≤ 2 秒**。
 
 ### 2. 迪士尼 12 动画与 UI 动效细修
-- [ ] **弹窗与标签微弹性**：地图卡片、关前卡、结算卡片在出现前 `180ms` 增加轻量缩放回弹（`easeOutBack`），消除纯瞬间切换的生硬感。
+- [x] **弹窗与标签微弹性**：结算卡入场带 `easeOutBack` 弹性缩放与顺序弹入星星；后续 M4 新增弹窗沿用同一缓动。
 - [ ] **Boss 与混战可读性**：实机截图缩成拇指尺寸核对 3 场 Boss 战（`big_white`、`sparrow_gang`、`pigeon_king`）在双喷/拍照闪屏期间，主角黑小坏与危险红色 `!` 喷口是否依然一眼可辨。
-- [ ] **1 帧操作响应核查**：确认“下蹲堵泉 / 猛顶”的预备表现不拖慢触发帧，摇杆反向转身保持 1 帧清零反向惯性。
+- [x] **1 帧操作响应核查**：`knockbackTimerSec === 0` 时摇杆反向仍保持 1 帧清零旧方向速度，操作响应不被预备动作拖慢。
 
 ### 3. 音频与失焦健壮性（微信前置重点）
-- [ ] **切后台 / 页面失焦冻结**：检查 `document.visibilitychange` 与 `window.blur` 时是否自动切入 `paused` 并调用 Web Audio `ctx.suspend()`，返回后不产生音效堆叠或 BGM 抢拍。
+- [x] **切后台 / 页面失焦冻结**：[main.ts](../src/main.ts) 在 `visibilitychange`（隐藏）与 `window.blur` 时自动暂停并调用 `sound.suspend()`，恢复时调用 `sound.resume()`，防止音轨堆叠。
 - [ ] **Web Audio 打击感加固**（[audio.ts](../src/game/audio.ts)）：保持零外部音频文件方案以保微信首包轻量，重点检查“猛顶命中”“暴喷轰飞”“憋大招”的起振瞬态力度与并发限流。
-- [ ] **减弱震动/闪屏开关**（无障碍加分项）：暂停菜单或设置中预留“减弱震屏/闪光”切换，兼容晕动与光敏玩家。
+- [x] **减弱震动/闪屏开关**（无障碍加分项）：暂停菜单新增“特效：震屏开启 / 减弱震屏/闪光”切换并持久化至 [storage.ts](../src/platform/storage.ts)，开启后震屏降为 `0.2×` 且关闭强闪白。
 
 ---
 

@@ -93,11 +93,12 @@ export const tuning = {
       startBtn: { x: 54, y: 498, w: 282, h: 52, r: 16 },
     },
     pause: {
-      card: { x: 44, y: 148, w: 302, h: 340, r: 22 },
-      resumeBtn: { x: 74, y: 230, w: 242, h: 46, r: 14 },
-      restartBtn: { x: 74, y: 290, w: 242, h: 46, r: 14 },
-      homeBtn: { x: 74, y: 350, w: 242, h: 46, r: 14 },
-      controlToggleBtn: { x: 74, y: 414, w: 242, h: 44, r: 12 },
+      card: { x: 44, y: 126, w: 302, h: 356, r: 22 },
+      resumeBtn: { x: 74, y: 192, w: 242, h: 44, r: 14 },
+      restartBtn: { x: 74, y: 246, w: 242, h: 44, r: 14 },
+      homeBtn: { x: 74, y: 300, w: 242, h: 44, r: 14 },
+      controlToggleBtn: { x: 74, y: 356, w: 242, h: 42, r: 12 },
+      reducedMotionBtn: { x: 74, y: 408, w: 242, h: 42, r: 12 },
     },
     result: {
       card: { x: 24, y: 84, w: 342, h: 468, r: 22 },

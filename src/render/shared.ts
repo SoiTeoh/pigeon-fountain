@@ -98,6 +98,7 @@ export interface RenderExtra {
   readonly snapshot?: PolaroidSnapshot | null;
   readonly resultAnimSec?: number;
   readonly assistActive?: boolean;
+  readonly reducedMotion?: boolean;
 }
 
 export const COMIC_PALETTE = {

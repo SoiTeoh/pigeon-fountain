@@ -41,7 +41,9 @@ export function drawGameFrame(
     y: t.scene.groundY - 45,
     zoom: 1.3,
   };
-  const shake = computeCameraShake(world, extra.screenMode);
+  const rawShake = computeCameraShake(world, extra.screenMode);
+  const shakeScale = extra.reducedMotion ? 0.2 : 1;
+  const shake = { x: rawShake.x * shakeScale, y: rawShake.y * shakeScale };
   const screenFocusY = t.scene.groundY - 45 + layout.worldBaselineShiftY;
 
   ctx.save();
@@ -289,10 +291,12 @@ export function drawGameFrame(
     const badgeY = layout.hudOffsetY + 74;
     if ((world.match.photoFlashSec ?? 0) > 0) {
       ctx.save();
-      ctx.strokeStyle = COMIC_PALETTE.accentBright;
-      ctx.lineWidth = 4;
-      roundRect(ctx, 4, layout.hudOffsetY + 4, t.view.width - 8, layout.logicalHeight - layout.hudOffsetY - 8, 12);
-      ctx.stroke();
+      if (!extra.reducedMotion) {
+        ctx.strokeStyle = COMIC_PALETTE.accentBright;
+        ctx.lineWidth = 4;
+        roundRect(ctx, 4, layout.hudOffsetY + 4, t.view.width - 8, layout.logicalHeight - layout.hudOffsetY - 8, 12);
+        ctx.stroke();
+      }
 
       ctx.fillStyle = COMIC_PALETTE.accentBright;
       roundRect(ctx, t.view.width / 2 - 86, badgeY, 172, 22, 11);

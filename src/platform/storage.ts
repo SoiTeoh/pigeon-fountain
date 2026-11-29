@@ -17,6 +17,7 @@ export interface PlayerProgress {
   readonly consecutiveLosses: Record<number, number>;
   readonly endlessBestScore: number;
   readonly classicFourButtons: boolean;
+  readonly reducedMotion: boolean;
   readonly plugSuccessCount: number;
   readonly tutorialStep: 1 | 2 | 3 | 'done';
 }
@@ -56,6 +57,7 @@ export function createInitialProgress(): PlayerProgress {
     consecutiveLosses: {},
     endlessBestScore: 0,
     classicFourButtons: false,
+    reducedMotion: false,
     plugSuccessCount: 0,
     tutorialStep: 1,
   };
@@ -128,6 +130,7 @@ export function sanitizeProgress(raw: unknown): PlayerProgress {
     consecutiveLosses: sanitizeNumRecord(obj.consecutiveLosses, sanitizeScore),
     endlessBestScore: sanitizeScore(obj.endlessBestScore),
     classicFourButtons: Boolean(obj.classicFourButtons),
+    reducedMotion: Boolean(obj.reducedMotion),
     plugSuccessCount: sanitizeScore(obj.plugSuccessCount),
     tutorialStep: sanitizeTutorialStep(obj.tutorialStep, unlockedStage, star1),
   };

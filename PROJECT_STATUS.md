@@ -43,6 +43,9 @@ Idea Lab v2 — Project 02：基于 **Vite + TypeScript (strict) + 原生 HTML5 
   - [x] M3-2：落实全部章节特殊机制（第 1 章白胖老大顶撞/挤位免疫+皇冠、`lowGravity` 低重力苏打喷泉 `0.55×`、`movingNozzleSlot` 扫地机移动喷口、`photoFlashEnabled` 网红拍照涨条 `×2`）、AI T4/T5 预判抢喷口与反制堵泉，以及结算页坏事清单逐条打钩与 1~3 星判定。
   - [x] M3-3：接入动态难度系统（同关连败 `>= 2` 局自动追加 `+0.08s` AI 反应延迟，连败 `>= 3` 局在关前与失败结算提供“胖大肥助阵”与“跳过本关”，获胜后清零），修复 AI 击退速度被方向反转首帧清空与被动占位屏蔽 `contested` 的平衡漏洞，重调第 4 关对手数与 `tools/balance.ts` `expert` 堵泉决策（第 4 关达到 100 结束率由 `8.7%` 提升至 `82.0%`–`90.0%`，旧版 1–4 关全面达成 `expert >= normal`）。
 
+- **M3.5 质检体验打磨（依据 `wx-minigame-qa` & `docs/QA_CHECKLIST.md`）**：
+  - [x] M3.5-QA：新增结算卡片 `easeOutBack` 入场弹跳 + `0.48s` 数字滚动与无尽破纪录贴纸；在 `storage.ts` 与暂停菜单新增“减弱震屏/闪光（`reducedMotion`）”开关（震屏降至 `0.2×` 并关闭快门/闪屏）；完善 `audio.ts` `suspend()`/`resume()` 并绑定 `blur` / `visibilitychange` 自动暂停与挂起音频。
+
 ### 历史记录（原 M3 待办已解决）
 - 第 2/3 关 `sitter` 胜率过高（91% / 73%），需要后续重构 AI 争抢策略与关卡平衡。
 - 第 4 关多数对局超时（达到 100 结束的比例只有 8.7%），需要减少对手数量或增加喷口。

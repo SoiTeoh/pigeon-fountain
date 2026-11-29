@@ -366,17 +366,21 @@ export function drawPauseOverlay(
   ctx.font = '900 22px sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(STRINGS_ZH.pause.heading, width / 2, 190);
+  ctx.fillText(STRINGS_ZH.pause.heading, width / 2, ui.card.y + 38);
 
   const modeLabel = extra.classicFourButtons
     ? STRINGS_ZH.pause.modeClassic
     : STRINGS_ZH.pause.modeDrag;
+  const motionLabel = extra.reducedMotion
+    ? STRINGS_ZH.pause.modeMotionReduced
+    : STRINGS_ZH.pause.modeMotionNormal;
 
   for (const [btn, label, bg, fg] of [
     [ui.resumeBtn, STRINGS_ZH.pause.resume, COMIC_PALETTE.accentMustard, COMIC_PALETTE.outline],
     [ui.restartBtn, restartLabel, COMIC_PALETTE.fountainBright, COMIC_PALETTE.outline],
     [ui.homeBtn, STRINGS_ZH.pause.home, '#F1F5F9', COMIC_PALETTE.outline],
     [ui.controlToggleBtn, modeLabel, '#FFF6EB', COMIC_PALETTE.outline],
+    [ui.reducedMotionBtn, motionLabel, extra.reducedMotion ? '#DCFCE7' : '#F8FAFC', COMIC_PALETTE.outline],
   ] as const) {
     drawStickerButton(
       ctx,
@@ -384,7 +388,9 @@ export function drawPauseOverlay(
       bg,
       fg,
       label,
-      btn === ui.controlToggleBtn ? '800 13.5px sans-serif' : '900 16px sans-serif',
+      btn === ui.controlToggleBtn || btn === ui.reducedMotionBtn
+        ? '800 13px sans-serif'
+        : '900 16px sans-serif',
     );
   }
   ctx.restore();
@@ -418,12 +424,29 @@ export function drawResultOverlay(
   const maxRivalCtrl = getMaxRivalControl(match);
 
   const resultAnimSec = extra.resultAnimSec ?? 2.0;
+  const popT = Math.min(1, resultAnimSec / 0.22);
+  const c1 = 1.70158;
+  const c3 = c1 + 1;
+  const cardScale =
+    extra.reducedMotion || popT >= 1
+      ? 1
+      : 1 + c3 * Math.pow(popT - 1, 3) + c1 * Math.pow(popT - 1, 2);
+  const roll = extra.reducedMotion
+    ? 1
+    : 1 - Math.pow(1 - Math.min(1, resultAnimSec / 0.48), 3);
 
   ctx.fillStyle = 'rgba(43, 43, 58, 0.68)';
   ctx.fillRect(0, 0, width, layout.logicalHeight);
 
   ctx.save();
   ctx.translate(0, layout.overlayOffsetY);
+  if (cardScale !== 1) {
+    const cx = width / 2;
+    const cy = ui.card.y + ui.card.h / 2;
+    ctx.translate(cx, cy);
+    ctx.scale(cardScale, cardScale);
+    ctx.translate(-cx, -cy);
+  }
 
   // Comic sticker card with solid shadow + 3px #2B2B3A border
   ctx.fillStyle = COMIC_PALETTE.outline;
@@ -480,11 +503,26 @@ export function drawResultOverlay(
   ctx.font = '900 24px "PingFang SC", "Microsoft YaHei", sans-serif';
   ctx.fillText(
     match.mode !== 'endless'
-      ? `我方 ${Math.round(match.playerControl)}% vs ${Math.round(maxRivalCtrl)}%`
-      : `${Math.floor(match.score)} 分`,
+      ? `我方 ${Math.round(match.playerControl * roll)}% vs ${Math.round(maxRivalCtrl * roll)}%`
+      : `${Math.floor(match.score * roll)} 分`,
     width / 2,
     168,
   );
+  if (
+    match.mode === 'endless' &&
+    match.score > 0 &&
+    Math.floor(match.score) >= extra.progress.endlessBestScore
+  ) {
+    ctx.fillStyle = COMIC_PALETTE.accentBright;
+    ctx.strokeStyle = COMIC_PALETTE.outline;
+    ctx.lineWidth = 2;
+    roundRect(ctx, width - 118, 92, 86, 22, 10);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = COMIC_PALETTE.outline;
+    ctx.font = '900 10.5px sans-serif';
+    ctx.fillText(STRINGS_ZH.result.newRecord, width - 75, 103);
+  }
 
   // Polaroid highlight photo ("本局最坏的一刻")
   ctx.save();
@@ -671,8 +709,8 @@ export function drawResultOverlay(
 
   ctx.restore();
 
-  // Brief Polaroid shutter flash ("咔嚓") at start of result screen
-  if (resultAnimSec < 0.18) {
+  // Brief Polaroid shutter flash ("咔嚓") at start of result screen (disabled under reducedMotion)
+  if (!extra.reducedMotion && resultAnimSec < 0.18) {
     ctx.save();
     ctx.fillStyle = `rgba(255, 255, 255, ${(1 - resultAnimSec / 0.18) * 0.72})`;
     ctx.fillRect(0, 0, width, layout.logicalHeight);

@@ -22,6 +22,26 @@ export class SoundEngine {
     }
   }
 
+  suspend(): void {
+    try {
+      if (this.ctx && this.ctx.state === 'running') {
+        void this.ctx.suspend();
+      }
+    } catch {
+      // Ignore suspend failures
+    }
+  }
+
+  resume(): void {
+    try {
+      if (!this.muted && this.ctx && this.ctx.state === 'suspended') {
+        void this.ctx.resume();
+      }
+    } catch {
+      // Ignore resume failures
+    }
+  }
+
   private getCtx(): AudioContext | null {
     if (this.muted || !this.ctx || this.ctx.state !== 'running') return null;
     return this.ctx;

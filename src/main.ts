@@ -262,6 +262,7 @@ async function main(): Promise<void> {
       sound.playUiClick();
     } else if (sceneManager.mode === 'paused') {
       clearInputs();
+      sound.resume();
       sceneManager.transitionTo('playing');
       sound.playUiClick();
     }
@@ -375,6 +376,13 @@ async function main(): Promise<void> {
         progress = {
           ...progress,
           classicFourButtons: !progress.classicFourButtons,
+        };
+        writeProgress(progress);
+      } else if (hitRect(opt, ui.reducedMotionBtn)) {
+        sound.playUiClick();
+        progress = {
+          ...progress,
+          reducedMotion: !progress.reducedMotion,
         };
         writeProgress(progress);
       }
@@ -582,15 +590,27 @@ async function main(): Promise<void> {
   canvas.addEventListener('lostpointercapture', onPointerEnd);
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
-  window.addEventListener('blur', clearInputs);
+  window.addEventListener('blur', () => {
+    clearInputs();
+    sound.suspend();
+    if (sceneManager.mode === 'playing') {
+      sceneManager.transitionTo('paused');
+    }
+  });
+  window.addEventListener('focus', () => {
+    sound.resume();
+  });
   window.addEventListener('resize', resizeCanvas);
   window.addEventListener('contextmenu', (e) => e.preventDefault());
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       clearInputs();
+      sound.suspend();
       if (sceneManager.mode === 'playing') {
         sceneManager.transitionTo('paused');
       }
+    } else {
+      sound.resume();
     }
   });
 
@@ -887,6 +907,7 @@ async function main(): Promise<void> {
         snapshot: worstSnapshot,
         resultAnimSec,
         assistActive,
+        reducedMotion: progress.reducedMotion,
       },
       activeTuning,
     );

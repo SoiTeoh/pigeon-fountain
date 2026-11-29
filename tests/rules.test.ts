@@ -1279,4 +1279,18 @@ describe('Stage progression, stars, and storage adapter', () => {
     assistWorld.step({ moveDir: 0, bumpPressed: false, jumpPressed: false }, tuning.loop.fixedDtMs);
     expect(assistWorld.match.playerControl).toBeGreaterThan(normWorld.match.playerControl * 1.2);
   });
+
+  it('persists reducedMotion accessibility preference via storage adapter', () => {
+    const store = new Map<string, string>();
+    const memBackend: StorageBackend = {
+      getItem: (k) => store.get(k) ?? null,
+      setItem: (k, v) => {
+        store.set(k, v);
+      },
+    };
+    const init = readProgress(memBackend);
+    expect(init.reducedMotion).toBe(false);
+    writeProgress({ ...init, reducedMotion: true }, memBackend);
+    expect(readProgress(memBackend).reducedMotion).toBe(true);
+  });
 });
