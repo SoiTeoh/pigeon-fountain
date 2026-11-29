@@ -14,8 +14,17 @@ import {
 } from './game/rules';
 import { PigeonFountainWorld } from './game/world';
 import {
+  computeMatchSeedReward,
+  evaluateNewlyUnlockedDeeds,
+  getLocalDateKey,
+  SKINS,
+  type BadDeedId,
+} from './meta/economy';
+import {
   applyCampaignCompletion,
   applyEndlessCompletion,
+  applyMetaMatchRewards,
+  purchaseOrEquipSkin,
   readProgress,
   writeProgress,
   type GameMode,
@@ -110,7 +119,11 @@ async function main(): Promise<void> {
   let safeTopPx = 0;
   let camera = createInitialCameraState(activeTuning);
   let homeSubView: HomeSubView = 'home';
+  let coopTab: 'skins' | 'deeds' = 'skins';
   let assistActive = false;
+  let lastMatchSeeds = 0;
+  let lastFirstWinDoubled = false;
+  let lastNewDeeds: readonly BadDeedId[] = [];
 
   function measureSafeTopPx(): number {
     try {
@@ -282,6 +295,12 @@ async function main(): Promise<void> {
 
     if (sceneManager.mode === 'title') {
       if (homeSubView === 'home') {
+        const topPt = { x: pt.x, y: pt.y - layout.hudOffsetY };
+        if (hitRect(topPt, HOME_UI.coopBtn)) {
+          sound.playUiClick();
+          homeSubView = 'coop';
+          return;
+        }
         const botPt = { x: pt.x, y: pt.y - layout.bottomOffsetY };
         if (hitRect(botPt, HOME_UI.ctaBtn)) {
           sound.playUiClick();
@@ -307,6 +326,40 @@ async function main(): Promise<void> {
       }
 
       const opt = { x: pt.x, y: pt.y - layout.overlayOffsetY };
+      if (homeSubView === 'coop') {
+        if (hitRect(opt, HOME_UI.mapBackBtn)) {
+          sound.playUiClick();
+          homeSubView = 'home';
+          return;
+        }
+        if (hitRect(opt, HOME_UI.coopSkinsTab)) {
+          sound.playUiClick();
+          coopTab = 'skins';
+          return;
+        }
+        if (hitRect(opt, HOME_UI.coopDeedsTab)) {
+          sound.playUiClick();
+          coopTab = 'deeds';
+          return;
+        }
+        if (coopTab === 'skins') {
+          for (let idx = 0; idx < SKINS.length; idx++) {
+            const ry = 156 + idx * 82;
+            const actionBtn = { x: 272, y: ry + 20, w: 72, h: 34 };
+            if (hitRect(opt, actionBtn)) {
+              const nextProg = purchaseOrEquipSkin(progress, SKINS[idx].id);
+              if (nextProg !== progress) {
+                sound.playUiClick();
+                progress = nextProg;
+                writeProgress(progress);
+              }
+              return;
+            }
+          }
+        }
+        return;
+      }
+
       if (homeSubView === 'map') {
         if (hitRect(opt, HOME_UI.mapBackBtn)) {
           sound.playUiClick();
@@ -814,7 +867,20 @@ async function main(): Promise<void> {
       sceneManager.transitionTo('result');
       clearInputs();
       if (world.match.mode === 'tutorial') {
-        if (didPlayerWinRace(world.match)) {
+        const wonTut = didPlayerWinRace(world.match);
+        const today = getLocalDateKey();
+        const newly = evaluateNewlyUnlockedDeeds(world.match, wonTut, undefined, progress.unlockedDeeds);
+        const reward = computeMatchSeedReward(
+          world.match,
+          wonTut,
+          wonTut ? 3 : 0,
+          wonTut && progress.lastFirstWinDate !== today,
+          newly,
+        );
+        lastMatchSeeds = reward.totalSeeds;
+        lastFirstWinDoubled = reward.firstWinDoubled;
+        lastNewDeeds = newly;
+        if (wonTut) {
           const nextTut =
             world.match.stageId === 1 ? 2 : world.match.stageId === 2 ? 3 : 'done';
           progress = {
@@ -822,6 +888,12 @@ async function main(): Promise<void> {
             tutorialStep: nextTut,
           };
         }
+        progress = applyMetaMatchRewards(
+          progress,
+          reward.totalSeeds,
+          newly,
+          reward.firstWinDoubled ? today : null,
+        );
       } else if (world.match.mode === 'stage') {
         const campIdx = world.stage.campaignIndex ?? world.match.stageId;
         const campLevel = getCampaignLevel(campIdx);
@@ -837,8 +909,44 @@ async function main(): Promise<void> {
           stars,
           won,
         );
+        const today = getLocalDateKey();
+        const newly = evaluateNewlyUnlockedDeeds(world.match, won, campIdx, progress.unlockedDeeds);
+        const reward = computeMatchSeedReward(
+          world.match,
+          won,
+          stars,
+          won && progress.lastFirstWinDate !== today,
+          newly,
+        );
+        lastMatchSeeds = reward.totalSeeds;
+        lastFirstWinDoubled = reward.firstWinDoubled;
+        lastNewDeeds = newly;
+        progress = applyMetaMatchRewards(
+          progress,
+          reward.totalSeeds,
+          newly,
+          reward.firstWinDoubled ? today : null,
+        );
       } else {
+        const today = getLocalDateKey();
+        const newly = evaluateNewlyUnlockedDeeds(world.match, true, undefined, progress.unlockedDeeds);
+        const reward = computeMatchSeedReward(
+          world.match,
+          true,
+          1,
+          progress.lastFirstWinDate !== today,
+          newly,
+        );
+        lastMatchSeeds = reward.totalSeeds;
+        lastFirstWinDoubled = reward.firstWinDoubled;
+        lastNewDeeds = newly;
         progress = applyEndlessCompletion(progress, world.match.score);
+        progress = applyMetaMatchRewards(
+          progress,
+          reward.totalSeeds,
+          newly,
+          reward.firstWinDoubled ? today : null,
+        );
       }
       writeProgress(progress);
     }
@@ -908,6 +1016,10 @@ async function main(): Promise<void> {
         resultAnimSec,
         assistActive,
         reducedMotion: progress.reducedMotion,
+        coopTab,
+        lastMatchSeeds,
+        lastFirstWinDoubled,
+        lastNewDeeds,
       },
       activeTuning,
     );

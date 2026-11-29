@@ -1,4 +1,5 @@
 import type { PlayerExpression } from '../../game/world';
+import type { SkinId } from '../../meta/economy';
 import { COMIC_PALETTE } from '../shared';
 
 export interface DrawBirdOptions {
@@ -20,6 +21,7 @@ export interface DrawBirdOptions {
   wetSlump?: boolean;
   scaleMult?: number;
   isBoss?: boolean;
+  skin?: SkinId;
 }
 
 const BIRD_COLORS: Record<
@@ -142,6 +144,23 @@ export function drawBird(ctx: CanvasRenderingContext2D, opts: DrawBirdOptions): 
     ctx.beginPath();
     ctx.ellipse(6, -5, 8.5, 5.5, 0.2, 0, Math.PI * 2);
     ctx.fill();
+
+    if (opts.skin === 'gold_chain') {
+      // Chunky rapper gold chain + medallion
+      ctx.strokeStyle = '#FACC15';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(8, -2, 10, 0.15, Math.PI * 0.85);
+      ctx.stroke();
+      ctx.strokeStyle = COMIC_PALETTE.outline;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.fillStyle = '#FDE047';
+      ctx.beginPath();
+      ctx.arc(10, 8, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
   }
 
   // Sparrow bib marking
@@ -331,6 +350,57 @@ export function drawBird(ctx: CanvasRenderingContext2D, opts: DrawBirdOptions): 
       ctx.moveTo(eyeX - 5.5, eyeY - 6.5);
       ctx.lineTo(eyeX + 5.5, eyeY - 3);
       ctx.stroke();
+    }
+  }
+
+  // Head/eye skins for player (drawn cleanly over head & eye)
+  if (opts.kind === 'player') {
+    if (opts.skin === 'sunglasses') {
+      ctx.fillStyle = '#0F172A';
+      ctx.strokeStyle = COMIC_PALETTE.outline;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(eyeX - 6, eyeY - 4.5, 13.5, 8, 2.5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#38BDF8';
+      ctx.fillRect(eyeX - 3, eyeY - 2.5, 5, 2);
+    } else if (opts.skin === 'auntie_scarf') {
+      ctx.fillStyle = '#FB7185';
+      ctx.strokeStyle = COMIC_PALETTE.outline;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(8, -15.5, 15.2, Math.PI * 0.9, Math.PI * 1.98);
+      ctx.lineTo(14, -22);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#FFFDF9';
+      ctx.beginPath();
+      ctx.arc(3, -24, 2, 0, Math.PI * 2);
+      ctx.arc(10, -25, 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#FB7185';
+      ctx.beginPath();
+      ctx.moveTo(-7, -14);
+      ctx.lineTo(-14, -18);
+      ctx.lineTo(-11, -10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (opts.skin === 'delivery_helmet') {
+      ctx.fillStyle = '#FACC15';
+      ctx.strokeStyle = COMIC_PALETTE.outline;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(8, -16, 15.8, Math.PI * 0.95, Math.PI * 2.02);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#0F172A';
+      ctx.beginPath();
+      ctx.roundRect(14, -20, 12, 4.5, 2);
+      ctx.fill();
     }
   }
 

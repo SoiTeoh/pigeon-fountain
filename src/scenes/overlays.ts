@@ -7,6 +7,8 @@ import {
   getMaxRivalControl,
 } from '../game/rules';
 import type { PigeonFountainWorld } from '../game/world';
+import { BAD_DEEDS, SKINS } from '../meta/economy';
+import { drawBird } from '../render/actors/birds';
 import { drawMiniBirdAvatar } from '../render/hud';
 import {
   COMIC_PALETTE,
@@ -56,9 +58,22 @@ export function drawTitleOverlay(
   const sub = extra.homeSubView ?? 'home';
 
   if (sub === 'home') {
+    // Top-right Coop / Seeds pill above Logo
+    ctx.save();
+    ctx.translate(0, layout.hudOffsetY);
+    drawStickerButton(
+      ctx,
+      HOME_UI.coopBtn,
+      COMIC_PALETTE.surfaceWhite,
+      COMIC_PALETTE.outline,
+      `🌻 ${extra.progress.seedCoins} · 鸽舍图鉴`,
+      '800 12px "PingFang SC", "Microsoft YaHei", sans-serif',
+    );
+    ctx.restore();
+
     // Upper half: bold comic sticker Logo over live AI fountain battle (no instruction paragraphs!)
     ctx.save();
-    ctx.translate(width / 2, 74 + layout.hudOffsetY);
+    ctx.translate(width / 2, 94 + layout.hudOffsetY);
     ctx.rotate(-0.035);
     ctx.fillStyle = COMIC_PALETTE.outline;
     roundRect(ctx, -148, -32, 296, 68, 20);
@@ -76,7 +91,7 @@ export function drawTitleOverlay(
     ctx.textBaseline = 'middle';
     ctx.fillText(STRINGS_ZH.title.heading, -4, -1);
 
-    // Cute mini sticker badge
+    // Cute mini sticker badge wearing equipped skin
     drawMiniBirdAvatar(ctx, 118, -2, 16, 'player');
     ctx.restore();
 
@@ -115,6 +130,128 @@ export function drawTitleOverlay(
   ctx.fillRect(0, 0, width, layout.logicalHeight);
   ctx.save();
   ctx.translate(0, layout.overlayOffsetY);
+
+  if (sub === 'coop') {
+    const card = HOME_UI.mapCard;
+    ctx.fillStyle = COMIC_PALETTE.outline;
+    roundRect(ctx, card.x, card.y + 5, card.w, card.h, card.r);
+    ctx.fill();
+    ctx.fillStyle = COMIC_PALETTE.surfaceWhite;
+    ctx.strokeStyle = COMIC_PALETTE.outline;
+    ctx.lineWidth = COMIC_PALETTE.outlineWidth;
+    roundRect(ctx, card.x, card.y, card.w, card.h, card.r);
+    ctx.fill();
+    ctx.stroke();
+
+    drawStickerButton(ctx, HOME_UI.mapBackBtn, '#F1F5F9', COMIC_PALETTE.outline, STRINGS_ZH.title.back, '800 12px sans-serif');
+    ctx.fillStyle = COMIC_PALETTE.outline;
+    ctx.font = '900 17px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`🌻 ${extra.progress.seedCoins} 瓜子币`, card.x + card.w - 18, 88);
+
+    const activeTab = extra.coopTab ?? 'skins';
+    drawStickerButton(
+      ctx,
+      HOME_UI.coopSkinsTab,
+      activeTab === 'skins' ? COMIC_PALETTE.accentBright : '#F1F5F9',
+      COMIC_PALETTE.outline,
+      STRINGS_ZH.title.coopTabSkins,
+      '800 13px sans-serif',
+    );
+    drawStickerButton(
+      ctx,
+      HOME_UI.coopDeedsTab,
+      activeTab === 'deeds' ? COMIC_PALETTE.accentBright : '#F1F5F9',
+      COMIC_PALETTE.outline,
+      STRINGS_ZH.title.coopTabDeeds,
+      '800 13px sans-serif',
+    );
+
+    if (activeTab === 'skins') {
+      SKINS.forEach((skin, idx) => {
+        const ry = 156 + idx * 82;
+        const unlocked = extra.progress.unlockedSkins.includes(skin.id);
+        const equipped = extra.progress.equippedSkin === skin.id;
+        const canAfford = extra.progress.seedCoins >= skin.cost;
+
+        ctx.fillStyle = equipped ? '#FEF9C3' : '#FFFDF9';
+        ctx.strokeStyle = equipped ? '#D97706' : '#CBD5E1';
+        ctx.lineWidth = 2;
+        roundRect(ctx, 36, ry, 318, 74, 12);
+        ctx.fill();
+        ctx.stroke();
+
+        drawBird(ctx, {
+          x: 68,
+          y: ry + 48,
+          facing: 1,
+          spinRad: 0,
+          waddlePhase: 0,
+          squashX: 1,
+          squashY: 1,
+          kind: 'player',
+          expression: equipped ? 'bliss' : 'smug',
+          bumpActive: false,
+          stunned: false,
+          redCrestChargeRatio: 0,
+          animTimeSec: extra.animTimeSec,
+          scaleMult: 0.72,
+          skin: skin.id,
+        });
+
+        ctx.fillStyle = COMIC_PALETTE.outline;
+        ctx.font = '900 13.5px "PingFang SC", "Microsoft YaHei", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText(skin.name, 102, ry + 26);
+        ctx.fillStyle = '#64748B';
+        ctx.font = '700 10.5px sans-serif';
+        ctx.fillText(skin.desc, 102, ry + 48, 164);
+
+        const actionBtn = { x: 272, y: ry + 20, w: 72, h: 34, r: 10 };
+        const label = equipped ? '使用中' : unlocked ? '穿戴' : `🌻${skin.cost}`;
+        const bg = equipped
+          ? '#BBF7D0'
+          : unlocked
+            ? COMIC_PALETTE.fountainBright
+            : canAfford
+              ? COMIC_PALETTE.accentMustard
+              : '#E2E8F0';
+        drawStickerButton(ctx, actionBtn, bg, COMIC_PALETTE.outline, label, '800 12px sans-serif');
+      });
+    } else {
+      BAD_DEEDS.forEach((deed, idx) => {
+        const ry = 156 + idx * 69;
+        const unlocked = extra.progress.unlockedDeeds.includes(deed.id);
+        ctx.fillStyle = unlocked ? '#DCFCE7' : '#F8FAFC';
+        ctx.strokeStyle = unlocked ? '#16A34A' : '#E2E8F0';
+        ctx.lineWidth = 2;
+        roundRect(ctx, 36, ry, 318, 61, 11);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.font = '22px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(unlocked ? deed.icon : '🔒', 62, ry + 31);
+
+        ctx.fillStyle = COMIC_PALETTE.outline;
+        ctx.font = '900 13px "PingFang SC", "Microsoft YaHei", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText(deed.title, 86, ry + 21);
+        ctx.fillStyle = '#475569';
+        ctx.font = '700 10.5px sans-serif';
+        ctx.fillText(deed.condition, 86, ry + 42, 186);
+
+        ctx.fillStyle = unlocked ? '#15803D' : '#D97706';
+        ctx.font = '900 11.5px sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText(unlocked ? '✅ 已收录' : `+${deed.rewardSeeds}🌻`, 342, ry + 31);
+      });
+    }
+
+    ctx.restore();
+    return;
+  }
 
   if (sub === 'map') {
     const card = HOME_UI.mapCard;
@@ -606,8 +743,12 @@ export function drawResultOverlay(
     ctx.fillStyle = '#475569';
     ctx.font = '700 11px sans-serif';
     ctx.textAlign = 'center';
+    const seedSuffix =
+      extra.lastMatchSeeds && extra.lastMatchSeeds > 0
+        ? ` · 🌻+${extra.lastMatchSeeds}${extra.lastFirstWinDoubled ? '(首胜×2)' : ''}`
+        : '';
     ctx.fillText(
-      `占泉 ${match.soakSec.toFixed(1)}s · 堵泉 ${match.plugCount} · 坑飞 ${match.sabotageCount} · 被喷 ${match.playerSurgeHits}`,
+      `占泉 ${match.soakSec.toFixed(1)}s · 堵泉 ${match.plugCount} · 坑飞 ${match.sabotageCount}${seedSuffix}`,
       width / 2,
       sumY,
     );

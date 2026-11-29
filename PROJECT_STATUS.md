@@ -45,6 +45,8 @@ Idea Lab v2 — Project 02：基于 **Vite + TypeScript (strict) + 原生 HTML5 
 
 - **M3.5 质检体验打磨（依据 `wx-minigame-qa` & `docs/QA_CHECKLIST.md`）**：
   - [x] M3.5-QA：新增结算卡片 `easeOutBack` 入场弹跳 + `0.48s` 数字滚动与无尽破纪录贴纸；在 `storage.ts` 与暂停菜单新增“减弱震屏/闪光（`reducedMotion`）”开关（震屏降至 `0.2×` 并关闭快门/闪屏）；完善 `audio.ts` `suspend()`/`resume()` 并绑定 `blur` / `visibilitychange` 自动暂停与挂起音频。
+- **M4 留存和传播（进行中）**：
+  - [x] M4-1：新增 `src/meta/economy.ts`（瓜子币、每日首胜翻倍、5 款纯装饰皮肤、6 项坏事图鉴），扩展 `storage.ts` 持久化皮肤/图鉴/首胜日期，在 `birds.ts` 实现墨镜/大金链/大妈花头巾/外卖小黄盔绘制，并在首页顶部“鸽舍图鉴”与结算摘要栏落地购买穿戴及奖励展示。
 
 ### 历史记录（原 M3 待办已解决）
 - 第 2/3 关 `sitter` 胜率过高（91% / 73%），需要后续重构 AI 争抢策略与关卡平衡。

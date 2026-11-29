@@ -1,3 +1,11 @@
+import {
+  getSkinDef,
+  isBadDeedId,
+  isSkinId,
+  type BadDeedId,
+  type SkinId,
+} from '../meta/economy';
+
 export type StageId = 1 | 2 | 3 | 4;
 export type TutorialId = 'tut-1' | 'tut-2' | 'tut-3';
 export type GameMode = 'stage' | 'endless' | 'tutorial';
@@ -20,6 +28,11 @@ export interface PlayerProgress {
   readonly reducedMotion: boolean;
   readonly plugSuccessCount: number;
   readonly tutorialStep: 1 | 2 | 3 | 'done';
+  readonly seedCoins: number;
+  readonly unlockedSkins: readonly SkinId[];
+  readonly equippedSkin: SkinId;
+  readonly unlockedDeeds: readonly BadDeedId[];
+  readonly lastFirstWinDate: string | null;
 }
 
 const PROGRESS_STORAGE_KEY = 'pigeon_fountain_progress_v2';
@@ -60,6 +73,11 @@ export function createInitialProgress(): PlayerProgress {
     reducedMotion: false,
     plugSuccessCount: 0,
     tutorialStep: 1,
+    seedCoins: 0,
+    unlockedSkins: ['default'],
+    equippedSkin: 'default',
+    unlockedDeeds: [],
+    lastFirstWinDate: null,
   };
 }
 
@@ -110,6 +128,17 @@ export function sanitizeProgress(raw: unknown): PlayerProgress {
   const rawCamp = typeof obj.unlockedCampaignLevel === 'number' && Number.isFinite(obj.unlockedCampaignLevel)
     ? Math.max(1, Math.min(24, Math.floor(obj.unlockedCampaignLevel)))
     : unlockedStage;
+  const rawUnlockedSkins = Array.isArray(obj.unlockedSkins)
+    ? Array.from(new Set(['default' as SkinId, ...obj.unlockedSkins.filter(isSkinId)]))
+    : (['default'] as SkinId[]);
+  const equippedSkin =
+    isSkinId(obj.equippedSkin) && rawUnlockedSkins.includes(obj.equippedSkin)
+      ? obj.equippedSkin
+      : 'default';
+  const unlockedDeeds = Array.isArray(obj.unlockedDeeds)
+    ? Array.from(new Set(obj.unlockedDeeds.filter(isBadDeedId)))
+    : [];
+
   return {
     unlockedStage,
     stars: {
@@ -133,6 +162,11 @@ export function sanitizeProgress(raw: unknown): PlayerProgress {
     reducedMotion: Boolean(obj.reducedMotion),
     plugSuccessCount: sanitizeScore(obj.plugSuccessCount),
     tutorialStep: sanitizeTutorialStep(obj.tutorialStep, unlockedStage, star1),
+    seedCoins: sanitizeScore(obj.seedCoins),
+    unlockedSkins: rawUnlockedSkins,
+    equippedSkin,
+    unlockedDeeds,
+    lastFirstWinDate: typeof obj.lastFirstWinDate === 'string' ? obj.lastFirstWinDate : null,
   };
 }
 
@@ -237,5 +271,42 @@ export function applyCampaignCompletion(
       ...progress.consecutiveLosses,
       [idx]: won ? 0 : prevLosses + 1,
     },
+  };
+}
+
+export function applyMetaMatchRewards(
+  progress: PlayerProgress,
+  earnedSeeds: number,
+  newlyUnlockedDeeds: readonly BadDeedId[],
+  firstWinDateKey: string | null,
+): PlayerProgress {
+  const deeds =
+    newlyUnlockedDeeds.length > 0
+      ? Array.from(new Set([...progress.unlockedDeeds, ...newlyUnlockedDeeds]))
+      : progress.unlockedDeeds;
+  return {
+    ...progress,
+    seedCoins: Math.max(0, progress.seedCoins + Math.max(0, Math.floor(earnedSeeds))),
+    unlockedDeeds: deeds,
+    lastFirstWinDate: firstWinDateKey ?? progress.lastFirstWinDate,
+  };
+}
+
+export function purchaseOrEquipSkin(progress: PlayerProgress, skinId: SkinId): PlayerProgress {
+  if (progress.unlockedSkins.includes(skinId)) {
+    return {
+      ...progress,
+      equippedSkin: skinId,
+    };
+  }
+  const def = getSkinDef(skinId);
+  if (progress.seedCoins < def.cost) {
+    return progress;
+  }
+  return {
+    ...progress,
+    seedCoins: progress.seedCoins - def.cost,
+    unlockedSkins: [...progress.unlockedSkins, skinId],
+    equippedSkin: skinId,
   };
 }

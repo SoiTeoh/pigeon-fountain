@@ -19,12 +19,18 @@ import {
 import { PigeonFountainWorld } from '../src/game/world';
 import {
   applyEndlessCompletion,
+  applyMetaMatchRewards,
   applyStageCompletion,
   createInitialProgress,
+  purchaseOrEquipSkin,
   readProgress,
   writeProgress,
   type StorageBackend,
 } from '../src/platform/storage';
+import {
+  computeMatchSeedReward,
+  evaluateNewlyUnlockedDeeds,
+} from '../src/meta/economy';
 
 describe('computeComboMultiplier', () => {
   it('returns 1, 2, 3 according to combo hold thresholds', () => {
@@ -1292,5 +1298,51 @@ describe('Stage progression, stars, and storage adapter', () => {
     expect(init.reducedMotion).toBe(false);
     writeProgress({ ...init, reducedMotion: true }, memBackend);
     expect(readProgress(memBackend).reducedMotion).toBe(true);
+  });
+
+  it('implements M4-1 meta progression: seed coins, daily first-win 2x, bad-deeds codex & skin purchase/equip', () => {
+    const base = createInitialMatchState('stage', 1, tuning, 8);
+    const bossWinMatch = {
+      ...base,
+      finished: true,
+      endReason: 'player_full' as const,
+      playerControl: 100,
+      bigUltCount: 1,
+      sabotageCount: 3,
+      playerSurgeHits: 0,
+      propSmashCount: 1,
+    };
+
+    const deeds = evaluateNewlyUnlockedDeeds(bossWinMatch, true, 8, []);
+    expect(deeds).toContain('first_win');
+    expect(deeds).toContain('triple_ult');
+    expect(deeds).toContain('sabotage_master');
+    expect(deeds).toContain('clean_winner');
+    expect(deeds).toContain('prop_smasher');
+    expect(deeds).toContain('boss_slayer');
+
+    const rewardFirstWin = computeMatchSeedReward(bossWinMatch, true, 3, true, deeds);
+    expect(rewardFirstWin.firstWinDoubled).toBe(true);
+    expect(rewardFirstWin.matchSeeds).toBeGreaterThan(60);
+    expect(rewardFirstWin.totalSeeds).toBe(rewardFirstWin.matchSeeds + rewardFirstWin.deedSeeds);
+
+    let prog = applyMetaMatchRewards(
+      createInitialProgress(),
+      rewardFirstWin.totalSeeds,
+      deeds,
+      '2026-11-29',
+    );
+    expect(prog.seedCoins).toBe(rewardFirstWin.totalSeeds);
+    expect(prog.lastFirstWinDate).toBe('2026-11-29');
+
+    // Buying & equipping sunglasses (60 seeds)
+    prog = purchaseOrEquipSkin(prog, 'sunglasses');
+    expect(prog.unlockedSkins).toContain('sunglasses');
+    expect(prog.equippedSkin).toBe('sunglasses');
+    expect(prog.seedCoins).toBe(rewardFirstWin.totalSeeds - 60);
+
+    // Insufficient funds leaves progress unchanged
+    const broke = { ...createInitialProgress(), seedCoins: 10 };
+    expect(purchaseOrEquipSkin(broke, 'delivery_helmet')).toBe(broke);
   });
 });

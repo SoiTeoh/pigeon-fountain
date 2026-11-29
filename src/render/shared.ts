@@ -1,6 +1,7 @@
 import type { StageThemeId, Tuning } from '../config/tuning';
 import type { InputMethod, JoystickVisualState } from '../core/input';
 import type { ScreenMode } from '../game/rules';
+import type { BadDeedId } from '../meta/economy';
 import type { GameMode, PlayerProgress, StageId } from '../platform/storage';
 
 export interface CameraView {
@@ -35,15 +36,18 @@ export function computeViewportLayout(
   };
 }
 
-export type HomeSubView = 'home' | 'map' | 'prelevel';
+export type HomeSubView = 'home' | 'map' | 'prelevel' | 'coop';
 
 export const HOME_UI = {
+  coopBtn: { x: 218, y: 8, w: 158, h: 30, r: 15 },
   ctaBtn: { x: 54, y: 486, w: 282, h: 58, r: 18 },
   navMapBtn: { x: 34, y: 562, w: 98, h: 46, r: 14 },
   navEndlessBtn: { x: 146, y: 562, w: 98, h: 46, r: 14 },
   navTutorialBtn: { x: 258, y: 562, w: 98, h: 46, r: 14 },
   mapCard: { x: 22, y: 56, w: 346, h: 528, r: 22 },
   mapBackBtn: { x: 36, y: 72, w: 74, h: 32, r: 10 },
+  coopSkinsTab: { x: 36, y: 112, w: 154, h: 32, r: 10 },
+  coopDeedsTab: { x: 200, y: 112, w: 154, h: 32, r: 10 },
   mapChapterTabs: [
     { chapter: 1 as const, label: '1.街角', x: 36, y: 114, w: 102, h: 32, r: 10 },
     { chapter: 2 as const, label: '2.公园', x: 144, y: 114, w: 102, h: 32, r: 10 },
@@ -99,6 +103,10 @@ export interface RenderExtra {
   readonly resultAnimSec?: number;
   readonly assistActive?: boolean;
   readonly reducedMotion?: boolean;
+  readonly coopTab?: 'skins' | 'deeds';
+  readonly lastMatchSeeds?: number;
+  readonly lastFirstWinDoubled?: boolean;
+  readonly lastNewDeeds?: readonly BadDeedId[];
 }
 
 export const COMIC_PALETTE = {

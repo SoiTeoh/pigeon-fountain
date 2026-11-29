@@ -252,6 +252,7 @@ export function drawGameFrame(
     airborne: world.player.airborne,
     sittingOnWater: world.occupant === 'player',
     wetSlump: playerLost,
+    skin: extra.progress.equippedSkin,
   });
 
   if (playerLost) {
