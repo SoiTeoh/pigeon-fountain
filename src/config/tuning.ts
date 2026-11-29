@@ -108,6 +108,9 @@ export const tuning = {
       soloLeftBtn: { x: 52, y: 438, w: 136, h: 46, r: 14 },
       soloRightBtn: { x: 202, y: 438, w: 136, h: 46, r: 14 },
       shareBtn: { x: 52, y: 524, w: 286, h: 34, r: 12 },
+      shareLeftBtn: { x: 52, y: 524, w: 136, h: 34, r: 12 },
+      tripleSeedBtn: { x: 202, y: 524, w: 136, h: 34, r: 12 },
+      extraTimeBtn: { x: 52, y: 490, w: 286, h: 30, r: 10 },
     },
   },
   fountain: {

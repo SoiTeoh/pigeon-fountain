@@ -113,6 +113,8 @@ export interface RenderExtra {
   readonly pendingGhost?: GhostChallengeSpec | null;
   readonly pkShareToast?: string | null;
   readonly hasReplayToShare?: boolean;
+  readonly canTripleSeeds?: boolean;
+  readonly rewardTripled?: boolean;
 }
 
 export const COMIC_PALETTE = {

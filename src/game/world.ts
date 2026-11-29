@@ -29,6 +29,7 @@ export class PigeonFountainWorld {
   readonly assistEnabled: boolean;
   readonly ghostChallenge: GhostChallengeSpec | null;
   ghostHitCount = 0;
+  extraTimeUsed = false;
   private ghostReplay: ReplayPlayer | null = null;
   private ghostFrameIdx = 0;
   match: MatchState;
@@ -820,6 +821,20 @@ export class PigeonFountainWorld {
       occupant: this.occupant,
       combo: this.combo,
     };
+  }
+
+  grantExtraTime(sec = 10): boolean {
+    if (this.extraTimeUsed || !this.match.finished || this.match.endReason !== 'time_up') {
+      return false;
+    }
+    this.extraTimeUsed = true;
+    this.match = {
+      ...this.match,
+      remainingSec: sec,
+      finished: false,
+      endReason: 'none',
+    };
+    return true;
   }
 
   getStateHash(): string {

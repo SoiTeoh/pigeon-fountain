@@ -404,9 +404,9 @@ export function drawTitleOverlay(
     drawStickerButton(
       ctx,
       HOME_UI.preStartBtn,
-      rem > 0 ? COMIC_PALETTE.accentMustard : '#CBD5E1',
+      rem > 0 ? COMIC_PALETTE.accentMustard : '#E0F2FE',
       COMIC_PALETTE.outline,
-      rem > 0 ? STRINGS_ZH.title.dailyStart : STRINGS_ZH.title.dailyOutOfPlays,
+      rem > 0 ? STRINGS_ZH.title.dailyStart : STRINGS_ZH.title.dailyAdExtra,
       '900 18px "PingFang SC", "Microsoft YaHei", sans-serif',
     );
     ctx.restore();
@@ -1020,7 +1020,23 @@ export function drawResultOverlay(
     hasNextStage ? '800 14px sans-serif' : '900 15px sans-serif',
   );
 
-  if (
+  const canExtra10s =
+    match.mode === 'stage' &&
+    !wonRace &&
+    match.endReason === 'time_up' &&
+    maxRivalCtrl - match.playerControl <= 20 &&
+    !world.extraTimeUsed;
+
+  if (canExtra10s) {
+    drawStickerButton(
+      ctx,
+      ui.extraTimeBtn,
+      COMIC_PALETTE.accentBright,
+      COMIC_PALETTE.outline,
+      STRINGS_ZH.result.extra10sBtn,
+      '900 13px "PingFang SC", "Microsoft YaHei", sans-serif',
+    );
+  } else if (
     match.mode === 'stage' &&
     !wonRace &&
     (extra.progress.consecutiveLosses[campIdx] ?? 0) >= 3 &&
@@ -1044,7 +1060,25 @@ export function drawResultOverlay(
     );
   }
 
-  if (extra.hasReplayToShare) {
+  const canTriple = Boolean(extra.canTripleSeeds && !extra.rewardTripled);
+  if (extra.hasReplayToShare && canTriple) {
+    drawStickerButton(
+      ctx,
+      ui.shareLeftBtn,
+      extra.pkShareToast ? '#BBF7D0' : '#E0F2FE',
+      COMIC_PALETTE.outline,
+      extra.pkShareToast ? '✅ 已复制' : STRINGS_ZH.result.sharePkShortBtn,
+      '800 12.5px "PingFang SC", "Microsoft YaHei", sans-serif',
+    );
+    drawStickerButton(
+      ctx,
+      ui.tripleSeedBtn,
+      '#FEF08A',
+      COMIC_PALETTE.outline,
+      STRINGS_ZH.result.tripleSeedBtn,
+      '900 12.5px "PingFang SC", "Microsoft YaHei", sans-serif',
+    );
+  } else if (extra.hasReplayToShare) {
     drawStickerButton(
       ctx,
       ui.shareBtn,
@@ -1052,6 +1086,15 @@ export function drawResultOverlay(
       COMIC_PALETTE.outline,
       extra.pkShareToast ?? STRINGS_ZH.result.sharePkBtn,
       '800 13px "PingFang SC", "Microsoft YaHei", sans-serif',
+    );
+  } else if (canTriple) {
+    drawStickerButton(
+      ctx,
+      ui.shareBtn,
+      '#FEF08A',
+      COMIC_PALETTE.outline,
+      STRINGS_ZH.result.tripleSeedBtn,
+      '900 13px "PingFang SC", "Microsoft YaHei", sans-serif',
     );
   }
 

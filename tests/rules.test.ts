@@ -40,6 +40,10 @@ import {
   decodeGhostToken,
   encodeGhostToken,
 } from '../src/meta/ghost';
+import {
+  canShowInterstitialAd,
+} from '../src/platform/index';
+import { createWebPlatformAdapter } from '../src/platform/web';
 import { ReplayRecorder } from '../src/core/replay';
 import {
   computeMatchSeedReward,
@@ -1441,5 +1445,28 @@ describe('Stage progression, stars, and storage adapter', () => {
     pkWorld.rivals[0].airborne = false;
     pkWorld.step({ moveDir: 0, bumpPressed: true, jumpPressed: false }, tuning.loop.fixedDtMs);
     expect(pkWorld.ghostHitCount).toBe(1);
+  });
+
+  it('implements M4-4 platform adapters: interstitial pacing guard, extra 10s ad revive, and analytics events', async () => {
+    // 1. Interstitial never fires during first 10 minutes or fewer than 3 matches
+    expect(canShowInterstitialAd(599, 5)).toBe(false);
+    expect(canShowInterstitialAd(700, 2)).toBe(false);
+    expect(canShowInterstitialAd(600, 3)).toBe(true);
+
+    // 2. Grant extra 10s after time_up resumes match once only
+    const w = new PigeonFountainWorld('stage', 1, tuning, 321, 1);
+    w.match = { ...w.match, remainingSec: 0, finished: true, endReason: 'time_up' };
+    expect(w.grantExtraTime(10)).toBe(true);
+    expect(w.match.finished).toBe(false);
+    expect(w.match.remainingSec).toBe(10);
+    w.match = { ...w.match, remainingSec: 0, finished: true, endReason: 'time_up' };
+    expect(w.grantExtraTime(10)).toBe(false); // once per match
+
+    // 3. Web platform adapter rewarded ad & analytics recording
+    const platform = createWebPlatformAdapter();
+    expect(platform.ads.isAvailable()).toBe(true);
+    expect(await platform.ads.showRewardedVideo('triple_seeds')).toBe(true);
+    platform.analytics.reportEvent('ad_offer', { placement: 'triple_seeds' });
+    expect(platform.analytics.getRecentEvents().some((e) => e.name === 'ad_offer')).toBe(true);
   });
 });
