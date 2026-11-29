@@ -14,6 +14,10 @@ import {
 } from './game/rules';
 import { PigeonFountainWorld } from './game/world';
 import {
+  buildDailyChallengeSpec,
+  computeDailyChallengeScore,
+} from './meta/daily';
+import {
   computeMatchSeedReward,
   evaluateNewlyUnlockedDeeds,
   getLocalDateKey,
@@ -22,8 +26,11 @@ import {
 } from './meta/economy';
 import {
   applyCampaignCompletion,
+  applyDailyCompletion,
   applyEndlessCompletion,
   applyMetaMatchRewards,
+  consumeDailyPlay,
+  getDailyRemainingPlays,
   purchaseOrEquipSkin,
   readProgress,
   writeProgress,
@@ -213,6 +220,8 @@ async function main(): Promise<void> {
     selectedStageId = stageId;
     let aiReactionDelayBonusSec = 0;
     let useAssist = false;
+    let dailyDateKeyArg: string | undefined;
+    let matchSeed = generateRandomSeed();
     if (mode === 'stage') {
       selectedCampaignLevel = Math.max(1, Math.min(24, Math.round(campaignIdx)));
       mapChapter = (Math.ceil(selectedCampaignLevel / 8) as 1 | 2 | 3) || 1;
@@ -221,12 +230,18 @@ async function main(): Promise<void> {
         aiReactionDelayBonusSec = activeTuning.assist.dynamicDelayBonusSec;
       }
       useAssist = losses >= 3 && enableAssist;
+    } else if (mode === 'daily') {
+      dailyDateKeyArg = getLocalDateKey();
+      const spec = buildDailyChallengeSpec(dailyDateKeyArg);
+      matchSeed = spec.seed;
+      progress = consumeDailyPlay(progress, dailyDateKeyArg);
+      writeProgress(progress);
     }
-    const matchSeed = generateRandomSeed();
     const campArg = mode === 'stage' ? selectedCampaignLevel : undefined;
     world = new PigeonFountainWorld(mode, stageId, activeTuning, matchSeed, campArg, {
       aiReactionDelayBonusSec,
       assistEnabled: useAssist,
+      dailyDateKey: dailyDateKeyArg,
     });
     replayRecorder = new ReplayRecorder(mode, stageId, matchSeed);
     soakAudioAcc = 0;
@@ -296,6 +311,11 @@ async function main(): Promise<void> {
     if (sceneManager.mode === 'title') {
       if (homeSubView === 'home') {
         const topPt = { x: pt.x, y: pt.y - layout.hudOffsetY };
+        if (hitRect(topPt, HOME_UI.dailyBtn)) {
+          sound.playUiClick();
+          homeSubView = 'daily';
+          return;
+        }
         if (hitRect(topPt, HOME_UI.coopBtn)) {
           sound.playUiClick();
           homeSubView = 'coop';
@@ -326,6 +346,20 @@ async function main(): Promise<void> {
       }
 
       const opt = { x: pt.x, y: pt.y - layout.overlayOffsetY };
+      if (homeSubView === 'daily') {
+        if (hitRect(opt, HOME_UI.preBackBtn)) {
+          sound.playUiClick();
+          homeSubView = 'home';
+          return;
+        }
+        const rem = getDailyRemainingPlays(progress, getLocalDateKey());
+        if (rem > 0 && hitRect(opt, HOME_UI.preStartBtn)) {
+          sound.playUiClick();
+          startNewGame('daily', 1);
+        }
+        return;
+      }
+
       if (homeSubView === 'coop') {
         if (hitRect(opt, HOME_UI.mapBackBtn)) {
           sound.playUiClick();
@@ -469,6 +503,13 @@ async function main(): Promise<void> {
       const leftBtn = hasNext ? ui.secondaryLeftBtn : ui.soloLeftBtn;
       const rightBtn = hasNext ? ui.secondaryRightBtn : ui.soloRightBtn;
       if (hitRect(opt, leftBtn)) {
+        if (world.match.mode === 'daily') {
+          if (getDailyRemainingPlays(progress, getLocalDateKey()) > 0) {
+            sound.playUiClick();
+            startNewGame('daily', 1);
+          }
+          return;
+        }
         sound.playUiClick();
         startNewGame(gameMode, selectedStageId, selectedCampaignLevel, assistActive);
       } else if (hitRect(opt, rightBtn)) {
@@ -927,6 +968,28 @@ async function main(): Promise<void> {
           newly,
           reward.firstWinDoubled ? today : null,
         );
+      } else if (world.match.mode === 'daily') {
+        const today = getLocalDateKey();
+        const wonDaily = didPlayerWinRace(world.match);
+        const dailyScore = computeDailyChallengeScore(world.match, wonDaily);
+        const newly = evaluateNewlyUnlockedDeeds(world.match, wonDaily, undefined, progress.unlockedDeeds);
+        const reward = computeMatchSeedReward(
+          world.match,
+          wonDaily,
+          wonDaily ? 3 : 1,
+          wonDaily && progress.lastFirstWinDate !== today,
+          newly,
+        );
+        lastMatchSeeds = reward.totalSeeds;
+        lastFirstWinDoubled = reward.firstWinDoubled;
+        lastNewDeeds = newly;
+        progress = applyDailyCompletion(progress, today, dailyScore);
+        progress = applyMetaMatchRewards(
+          progress,
+          reward.totalSeeds,
+          newly,
+          reward.firstWinDoubled ? today : null,
+        );
       } else {
         const today = getLocalDateKey();
         const newly = evaluateNewlyUnlockedDeeds(world.match, true, undefined, progress.unlockedDeeds);
@@ -1020,6 +1083,7 @@ async function main(): Promise<void> {
         lastMatchSeeds,
         lastFirstWinDoubled,
         lastNewDeeds,
+        dailyDateKey: getLocalDateKey(),
       },
       activeTuning,
     );

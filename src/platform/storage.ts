@@ -1,3 +1,4 @@
+import { DAILY_MAX_FREE_PLAYS } from '../meta/daily';
 import {
   getSkinDef,
   isBadDeedId,
@@ -8,7 +9,7 @@ import {
 
 export type StageId = 1 | 2 | 3 | 4;
 export type TutorialId = 'tut-1' | 'tut-2' | 'tut-3';
-export type GameMode = 'stage' | 'endless' | 'tutorial';
+export type GameMode = 'stage' | 'endless' | 'tutorial' | 'daily';
 
 export interface StorageBackend {
   getItem(key: string): string | null;
@@ -33,6 +34,10 @@ export interface PlayerProgress {
   readonly equippedSkin: SkinId;
   readonly unlockedDeeds: readonly BadDeedId[];
   readonly lastFirstWinDate: string | null;
+  readonly dailyDate: string | null;
+  readonly dailyPlaysUsed: number;
+  readonly dailyBonusPlays: number;
+  readonly dailyBestScore: number;
 }
 
 const PROGRESS_STORAGE_KEY = 'pigeon_fountain_progress_v2';
@@ -78,6 +83,10 @@ export function createInitialProgress(): PlayerProgress {
     equippedSkin: 'default',
     unlockedDeeds: [],
     lastFirstWinDate: null,
+    dailyDate: null,
+    dailyPlaysUsed: 0,
+    dailyBonusPlays: 0,
+    dailyBestScore: 0,
   };
 }
 
@@ -167,6 +176,10 @@ export function sanitizeProgress(raw: unknown): PlayerProgress {
     equippedSkin,
     unlockedDeeds,
     lastFirstWinDate: typeof obj.lastFirstWinDate === 'string' ? obj.lastFirstWinDate : null,
+    dailyDate: typeof obj.dailyDate === 'string' ? obj.dailyDate : null,
+    dailyPlaysUsed: sanitizeScore(obj.dailyPlaysUsed),
+    dailyBonusPlays: sanitizeScore(obj.dailyBonusPlays),
+    dailyBestScore: sanitizeScore(obj.dailyBestScore),
   };
 }
 
@@ -308,5 +321,52 @@ export function purchaseOrEquipSkin(progress: PlayerProgress, skinId: SkinId): P
     seedCoins: progress.seedCoins - def.cost,
     unlockedSkins: [...progress.unlockedSkins, skinId],
     equippedSkin: skinId,
+  };
+}
+
+export function getDailyRemainingPlays(progress: PlayerProgress, dateKey: string): number {
+  if (progress.dailyDate !== dateKey) {
+    return DAILY_MAX_FREE_PLAYS;
+  }
+  const totalAllowance = DAILY_MAX_FREE_PLAYS + progress.dailyBonusPlays;
+  return Math.max(0, totalAllowance - progress.dailyPlaysUsed);
+}
+
+export function consumeDailyPlay(progress: PlayerProgress, dateKey: string): PlayerProgress {
+  const isNewDay = progress.dailyDate !== dateKey;
+  return {
+    ...progress,
+    dailyDate: dateKey,
+    dailyPlaysUsed: isNewDay ? 1 : progress.dailyPlaysUsed + 1,
+    dailyBonusPlays: isNewDay ? 0 : progress.dailyBonusPlays,
+    dailyBestScore: isNewDay ? 0 : progress.dailyBestScore,
+  };
+}
+
+export function grantDailyBonusPlay(progress: PlayerProgress, dateKey: string): PlayerProgress {
+  const isNewDay = progress.dailyDate !== dateKey;
+  return {
+    ...progress,
+    dailyDate: dateKey,
+    dailyPlaysUsed: isNewDay ? 0 : progress.dailyPlaysUsed,
+    dailyBonusPlays: isNewDay ? 1 : progress.dailyBonusPlays + 1,
+    dailyBestScore: isNewDay ? 0 : progress.dailyBestScore,
+  };
+}
+
+export function applyDailyCompletion(
+  progress: PlayerProgress,
+  dateKey: string,
+  score: number,
+): PlayerProgress {
+  const isNewDay = progress.dailyDate !== dateKey;
+  const cleanScore = Math.max(0, Math.floor(score));
+  const prevBest = isNewDay ? 0 : progress.dailyBestScore;
+  return {
+    ...progress,
+    dailyDate: dateKey,
+    dailyPlaysUsed: isNewDay ? 1 : progress.dailyPlaysUsed,
+    dailyBonusPlays: isNewDay ? 0 : progress.dailyBonusPlays,
+    dailyBestScore: Math.max(prevBest, cleanScore),
   };
 }

@@ -26,6 +26,8 @@ export const STRINGS_ZH = {
     coopHeading: '鸽舍 · 皮肤与坏事图鉴',
     coopTabSkins: '🧥 皮肤装扮',
     coopTabDeeds: '📖 坏事图鉴',
+    dailyStart: '开始今日挑战！',
+    dailyOutOfPlays: '今日 3 次免费已用完',
     mapHeading: '广场抢泉地图',
     back: '← 返回',
     prelevelRivals: '本关抢泉对手',

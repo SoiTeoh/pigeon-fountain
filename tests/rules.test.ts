@@ -18,15 +18,23 @@ import {
 } from '../src/game/rules';
 import { PigeonFountainWorld } from '../src/game/world';
 import {
+  applyDailyCompletion,
   applyEndlessCompletion,
   applyMetaMatchRewards,
   applyStageCompletion,
+  consumeDailyPlay,
   createInitialProgress,
+  getDailyRemainingPlays,
+  grantDailyBonusPlay,
   purchaseOrEquipSkin,
   readProgress,
   writeProgress,
   type StorageBackend,
 } from '../src/platform/storage';
+import {
+  buildDailyChallengeSpec,
+  computeDailyChallengeScore,
+} from '../src/meta/daily';
 import {
   computeMatchSeedReward,
   evaluateNewlyUnlockedDeeds,
@@ -1344,5 +1352,40 @@ describe('Stage progression, stars, and storage adapter', () => {
     // Insufficient funds leaves progress unchanged
     const broke = { ...createInitialProgress(), seedCoins: 10 };
     expect(purchaseOrEquipSkin(broke, 'delivery_helmet')).toBe(broke);
+  });
+
+  it('implements M4-2 daily challenge: deterministic date seed/rule, 3 free plays/day & score tracking', () => {
+    const specA = buildDailyChallengeSpec('2026-11-29');
+    const specA2 = buildDailyChallengeSpec('2026-11-29');
+    const specB = buildDailyChallengeSpec('2026-11-30');
+    expect(specA.seed).toBe(specA2.seed);
+    expect(specA.ruleKind).toBe(specA2.ruleKind);
+    expect(specA.seed).not.toBe(specB.seed);
+
+    const wDaily = new PigeonFountainWorld('daily', 1, tuning, specA.seed, undefined, {
+      dailyDateKey: '2026-11-29',
+    });
+    expect(wDaily.match.mode).toBe('daily');
+    expect(wDaily.stage.title).toContain('2026-11-29');
+
+    let prog = createInitialProgress();
+    expect(getDailyRemainingPlays(prog, '2026-11-29')).toBe(3);
+    prog = consumeDailyPlay(prog, '2026-11-29');
+    prog = consumeDailyPlay(prog, '2026-11-29');
+    prog = consumeDailyPlay(prog, '2026-11-29');
+    expect(getDailyRemainingPlays(prog, '2026-11-29')).toBe(0);
+
+    // Ad bonus grants 1 extra play; next calendar day resets cleanly to 3
+    prog = grantDailyBonusPlay(prog, '2026-11-29');
+    expect(getDailyRemainingPlays(prog, '2026-11-29')).toBe(1);
+    expect(getDailyRemainingPlays(prog, '2026-11-30')).toBe(3);
+
+    const dScore = computeDailyChallengeScore(
+      { ...wDaily.match, playerControl: 80, sabotageCount: 2, plugCount: 1, bigUltCount: 1 },
+      false,
+    );
+    expect(dScore).toBe(800 + 160 + 40 + 120);
+    prog = applyDailyCompletion(prog, '2026-11-29', dScore);
+    expect(prog.dailyBestScore).toBe(dScore);
   });
 });

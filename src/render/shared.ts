@@ -36,9 +36,10 @@ export function computeViewportLayout(
   };
 }
 
-export type HomeSubView = 'home' | 'map' | 'prelevel' | 'coop';
+export type HomeSubView = 'home' | 'map' | 'prelevel' | 'coop' | 'daily';
 
 export const HOME_UI = {
+  dailyBtn: { x: 14, y: 8, w: 152, h: 30, r: 15 },
   coopBtn: { x: 218, y: 8, w: 158, h: 30, r: 15 },
   ctaBtn: { x: 54, y: 486, w: 282, h: 58, r: 18 },
   navMapBtn: { x: 34, y: 562, w: 98, h: 46, r: 14 },
@@ -107,6 +108,7 @@ export interface RenderExtra {
   readonly lastMatchSeeds?: number;
   readonly lastFirstWinDoubled?: boolean;
   readonly lastNewDeeds?: readonly BadDeedId[];
+  readonly dailyDateKey?: string;
 }
 
 export const COMIC_PALETTE = {

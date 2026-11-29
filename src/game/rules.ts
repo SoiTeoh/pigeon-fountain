@@ -16,6 +16,7 @@ import {
 } from '../content/levels/tutorials';
 import type { GoalDef } from '../content/levels/types';
 import { mulberry32 } from '../core/rng';
+import { buildDailyChallengeSpec } from '../meta/daily';
 import type { GameMode, StageId } from '../platform/storage';
 import type {
   FountainPhase,
@@ -123,8 +124,10 @@ export function getStageForMatch(
   mode: GameMode,
   stageId: StageId,
   campaignLevel?: number,
+  dailyDateKey?: string,
 ): StageConfig {
   if (mode === 'endless') return ENDLESS_STAGE;
+  if (mode === 'daily') return buildDailyChallengeSpec(dailyDateKey ?? '2026-11-29').stageConfig;
   if (mode === 'tutorial') {
     const tutId = stageId === 1 ? 'tut-1' : stageId === 2 ? 'tut-2' : 'tut-3';
     return tutorialLevelToStageConfig(getTutorialLevel(tutId));
@@ -163,8 +166,9 @@ export function createInitialMatchState(
   stageId: StageId = 1,
   t: Tuning = tuning,
   campaignLevel?: number,
+  dailyDateKey?: string,
 ): MatchState {
-  const stage = getStageForMatch(mode, stageId, campaignLevel);
+  const stage = getStageForMatch(mode, stageId, campaignLevel, dailyDateKey);
   return {
     mode,
     stageId,

@@ -14,6 +14,7 @@ export * from './worldTypes';
 export interface WorldOptions {
   readonly aiReactionDelayBonusSec?: number;
   readonly assistEnabled?: boolean;
+  readonly dailyDateKey?: string;
 }
 
 export class PigeonFountainWorld {
@@ -68,8 +69,8 @@ export class PigeonFountainWorld {
     this.assistEnabled = options.assistEnabled ?? false;
     this.simRng = mulberry32(this.seed);
     this.fxRng = mulberry32(this.seed ^ 0xa5a5a5a5);
-    this.stage = getStageForMatch(mode, stageId, campaignLevel);
-    this.match = createInitialMatchState(mode, stageId, t, campaignLevel);
+    this.stage = getStageForMatch(mode, stageId, campaignLevel, options.dailyDateKey);
+    this.match = createInitialMatchState(mode, stageId, t, campaignLevel, options.dailyDateKey);
     this.props = createInitialProps(this.stage);
     this.player = {
       x: 118,

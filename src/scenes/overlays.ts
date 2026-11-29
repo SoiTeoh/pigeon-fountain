@@ -7,7 +7,9 @@ import {
   getMaxRivalControl,
 } from '../game/rules';
 import type { PigeonFountainWorld } from '../game/world';
-import { BAD_DEEDS, SKINS } from '../meta/economy';
+import { buildDailyChallengeSpec, computeDailyChallengeScore, DAILY_MAX_FREE_PLAYS } from '../meta/daily';
+import { BAD_DEEDS, getLocalDateKey, SKINS } from '../meta/economy';
+import { getDailyRemainingPlays } from '../platform/storage';
 import { drawBird } from '../render/actors/birds';
 import { drawMiniBirdAvatar } from '../render/hud';
 import {
@@ -58,9 +60,19 @@ export function drawTitleOverlay(
   const sub = extra.homeSubView ?? 'home';
 
   if (sub === 'home') {
-    // Top-right Coop / Seeds pill above Logo
+    const todayKey = extra.dailyDateKey ?? getLocalDateKey();
+    const dailyRem = getDailyRemainingPlays(extra.progress, todayKey);
+    // Top pills above Logo: left Daily Challenge, right Coop / Seeds
     ctx.save();
     ctx.translate(0, layout.hudOffsetY);
+    drawStickerButton(
+      ctx,
+      HOME_UI.dailyBtn,
+      dailyRem > 0 ? '#E0F2FE' : '#F1F5F9',
+      COMIC_PALETTE.outline,
+      `📅 每日 · 剩${dailyRem}次`,
+      '800 12px "PingFang SC", "Microsoft YaHei", sans-serif',
+    );
     drawStickerButton(
       ctx,
       HOME_UI.coopBtn,
@@ -249,6 +261,88 @@ export function drawTitleOverlay(
       });
     }
 
+    ctx.restore();
+    return;
+  }
+
+  if (sub === 'daily') {
+    const todayKey = extra.dailyDateKey ?? getLocalDateKey();
+    const spec = buildDailyChallengeSpec(todayKey);
+    const rem = getDailyRemainingPlays(extra.progress, todayKey);
+    const card = HOME_UI.preCard;
+
+    ctx.fillStyle = COMIC_PALETTE.outline;
+    roundRect(ctx, card.x, card.y + 5, card.w, card.h, card.r);
+    ctx.fill();
+    ctx.fillStyle = COMIC_PALETTE.surfaceWhite;
+    ctx.strokeStyle = COMIC_PALETTE.outline;
+    ctx.lineWidth = COMIC_PALETTE.outlineWidth;
+    roundRect(ctx, card.x, card.y, card.w, card.h, card.r);
+    ctx.fill();
+    ctx.stroke();
+
+    drawStickerButton(ctx, HOME_UI.preBackBtn, '#F1F5F9', COMIC_PALETTE.outline, STRINGS_ZH.title.back, '800 12px sans-serif');
+    ctx.fillStyle = COMIC_PALETTE.outline;
+    ctx.font = '900 19px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`📅 每日挑战 · ${todayKey}`, width / 2, 166, card.w - 32);
+
+    // Daily special rule banner
+    ctx.fillStyle = '#E0F2FE';
+    ctx.strokeStyle = COMIC_PALETTE.outline;
+    ctx.lineWidth = 2.4;
+    roundRect(ctx, 44, 194, width - 88, 76, 14);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#0369A1';
+    ctx.font = '900 14px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.fillText(spec.ruleName, width / 2, 218);
+    ctx.fillStyle = COMIC_PALETTE.outline;
+    ctx.font = '700 11.5px sans-serif';
+    ctx.fillText(spec.ruleDesc, width / 2, 244, width - 108);
+
+    // Rivals lineup
+    ctx.fillStyle = '#FFF6EB';
+    ctx.strokeStyle = COMIC_PALETTE.outline;
+    ctx.lineWidth = 2.4;
+    roundRect(ctx, 44, 282, width - 88, 88, 14);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#64748B';
+    ctx.font = '800 11px sans-serif';
+    ctx.fillText('今日广场对手', width / 2, 299);
+    spec.stageConfig.rivals.forEach((rk, i) => {
+      const rx = width / 2 + (i - 1) * 68;
+      drawMiniBirdAvatar(ctx, rx, 332, 15, rk);
+      ctx.fillStyle = COMIC_PALETTE.outline;
+      ctx.font = '800 10.5px sans-serif';
+      ctx.fillText(RIVAL_NAMES[rk], rx, 356);
+    });
+
+    // Attempts & Best Score bar
+    const todayBest = extra.progress.dailyDate === todayKey ? extra.progress.dailyBestScore : 0;
+    ctx.fillStyle = '#F8FAFC';
+    ctx.strokeStyle = '#E2E8F0';
+    ctx.lineWidth = 1.8;
+    roundRect(ctx, 44, 384, width - 88, 64, 12);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = COMIC_PALETTE.outline;
+    ctx.font = '800 13px sans-serif';
+    ctx.fillText(`今日免费剩余：${rem} / ${DAILY_MAX_FREE_PLAYS} 次`, width / 2, 405);
+    ctx.fillStyle = '#D97706';
+    ctx.font = '900 13px sans-serif';
+    ctx.fillText(`今日最高战绩：${todayBest} 分`, width / 2, 430);
+
+    drawStickerButton(
+      ctx,
+      HOME_UI.preStartBtn,
+      rem > 0 ? COMIC_PALETTE.accentMustard : '#CBD5E1',
+      COMIC_PALETTE.outline,
+      rem > 0 ? STRINGS_ZH.title.dailyStart : STRINGS_ZH.title.dailyOutOfPlays,
+      '900 18px "PingFang SC", "Microsoft YaHei", sans-serif',
+    );
     ctx.restore();
     return;
   }
@@ -603,15 +697,19 @@ export function drawResultOverlay(
   const headline =
     match.mode === 'endless'
       ? '无尽乱斗账单'
-      : match.mode === 'tutorial'
+      : match.mode === 'daily'
         ? wonRace
-          ? `教学 ${match.stageId} 通关！`
-          : '再试一次吧！'
-        : wonRace
-          ? `${stage.shortName} 制霸成功！`
-          : match.endReason === 'rival_full'
-            ? '被对手抢先满 100！'
-            : '时间到，惜败！';
+          ? '📅 今日挑战制霸！'
+          : '📅 今日挑战战报'
+        : match.mode === 'tutorial'
+          ? wonRace
+            ? `教学 ${match.stageId} 通关！`
+            : '再试一次吧！'
+          : wonRace
+            ? `${stage.shortName} 制霸成功！`
+            : match.endReason === 'rival_full'
+              ? '被对手抢先满 100！'
+              : '时间到，惜败！';
   ctx.fillText(headline, width / 2, 108);
 
   // Sequential popping stars + score/race comparison
@@ -754,17 +852,31 @@ export function drawResultOverlay(
     );
   } else {
     const rows =
-      match.mode !== 'endless'
-        ? [
-            ['占泉 / 用时', `${match.soakSec.toFixed(1)}s / ${match.elapsedSec.toFixed(1)}s`],
-            ['堵泉次数 / 坑飞对手', `${match.plugCount} 次 / ${match.sabotageCount} 次`],
-            ['被暴喷轰飞', `${match.playerSurgeHits} 次`],
-          ]
-        : [
-            ['占泉时长 / 连击', `${match.soakSec.toFixed(1)}s / ×${match.maxCombo}`],
-            ['使坏轰飞 / 砸道具', `${match.sabotageCount} 次 / ${match.propSmashCount} 次`],
-            ['本局最高纪录', `${Math.max(extra.progress.endlessBestScore, Math.floor(match.score))} 分`],
-          ];
+      match.mode === 'daily'
+        ? (() => {
+            const todayKey = extra.dailyDateKey ?? getLocalDateKey();
+            const dScore = computeDailyChallengeScore(match, wonRace);
+            const dBest = Math.max(
+              extra.progress.dailyDate === todayKey ? extra.progress.dailyBestScore : 0,
+              dScore,
+            );
+            return [
+              ['今日挑战分 / 最高', `${dScore} 分 / ${dBest} 分`],
+              ['占泉 / 坑飞 / 堵泉', `${match.soakSec.toFixed(1)}s / ${match.sabotageCount} / ${match.plugCount}`],
+              ['本局收获瓜子币', `🌻 +${extra.lastMatchSeeds ?? 0}${extra.lastFirstWinDoubled ? ' (首胜×2)' : ''}`],
+            ];
+          })()
+        : match.mode !== 'endless'
+          ? [
+              ['占泉 / 用时', `${match.soakSec.toFixed(1)}s / ${match.elapsedSec.toFixed(1)}s`],
+              ['堵泉次数 / 坑飞对手', `${match.plugCount} 次 / ${match.sabotageCount} 次`],
+              ['被暴喷轰飞', `${match.playerSurgeHits} 次`],
+            ]
+          : [
+              ['占泉时长 / 连击', `${match.soakSec.toFixed(1)}s / ×${match.maxCombo}`],
+              ['使坏轰飞 / 砸道具', `${match.sabotageCount} 次 / ${match.propSmashCount} 次`],
+              ['本局最高纪录', `${Math.max(extra.progress.endlessBestScore, Math.floor(match.score))} 分`],
+            ];
     rows.forEach(([label, val], idx) => {
       const ry = 338 + idx * 27;
       ctx.fillStyle = '#F8FAFC';
@@ -803,17 +915,28 @@ export function drawResultOverlay(
   const leftBtn = hasNextStage ? ui.secondaryLeftBtn : ui.soloLeftBtn;
   const rightBtn = hasNextStage ? ui.secondaryRightBtn : ui.soloRightBtn;
 
-  const replayLabel = showKeyboardHints(extra.lastInputMethod)
-    ? STRINGS_ZH.result.replayKey
-    : STRINGS_ZH.result.replayTouch;
+  const todayKeyRes = extra.dailyDateKey ?? getLocalDateKey();
+  const dailyRemRes = getDailyRemainingPlays(extra.progress, todayKeyRes);
+  const replayLabel =
+    match.mode === 'daily'
+      ? dailyRemRes > 0
+        ? `再战今日 (剩${dailyRemRes})`
+        : '今日次数已用完'
+      : showKeyboardHints(extra.lastInputMethod)
+        ? STRINGS_ZH.result.replayKey
+        : STRINGS_ZH.result.replayTouch;
 
   drawStickerButton(
     ctx,
     leftBtn,
-    hasNextStage ? '#F1F5F9' : COMIC_PALETTE.accentMustard,
+    match.mode === 'daily' && dailyRemRes <= 0
+      ? '#CBD5E1'
+      : hasNextStage
+        ? '#F1F5F9'
+        : COMIC_PALETTE.accentMustard,
     COMIC_PALETTE.outline,
     replayLabel,
-    hasNextStage ? '800 14px sans-serif' : '900 15px sans-serif',
+    hasNextStage ? '800 14px sans-serif' : '900 14px sans-serif',
   );
   drawStickerButton(
     ctx,
