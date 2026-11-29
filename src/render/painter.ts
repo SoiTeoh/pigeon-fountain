@@ -219,6 +219,9 @@ export function drawGameFrame(
       wetSlump: false,
       scaleMult: world.stage.bossKind === 'big_white' && r.id === 0 ? 1.28 : 1,
       isBoss: Boolean(world.stage.bossKind && r.id === 0),
+      isGhost: r.isGhost,
+      ghostName: r.ghostName,
+      skin: r.ghostSkin,
     });
   }
 

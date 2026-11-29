@@ -265,6 +265,72 @@ export function drawTitleOverlay(
     return;
   }
 
+  if (sub === 'pk' && extra.pendingGhost) {
+    const g = extra.pendingGhost;
+    const card = HOME_UI.preCard;
+    ctx.fillStyle = COMIC_PALETTE.outline;
+    roundRect(ctx, card.x, card.y + 5, card.w, card.h, card.r);
+    ctx.fill();
+    ctx.fillStyle = COMIC_PALETTE.surfaceWhite;
+    ctx.strokeStyle = COMIC_PALETTE.outline;
+    ctx.lineWidth = COMIC_PALETTE.outlineWidth;
+    roundRect(ctx, card.x, card.y, card.w, card.h, card.r);
+    ctx.fill();
+    ctx.stroke();
+
+    drawStickerButton(ctx, HOME_UI.preBackBtn, '#F1F5F9', COMIC_PALETTE.outline, STRINGS_ZH.title.back, '800 12px sans-serif');
+    ctx.fillStyle = COMIC_PALETTE.outline;
+    ctx.font = '900 20px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(STRINGS_ZH.title.pkInviteHeading, width / 2, 166);
+
+    ctx.fillStyle = '#E0F2FE';
+    ctx.strokeStyle = COMIC_PALETTE.outline;
+    ctx.lineWidth = 2.5;
+    roundRect(ctx, 44, 198, width - 88, 136, 14);
+    ctx.fill();
+    ctx.stroke();
+
+    drawBird(ctx, {
+      x: width / 2,
+      y: 274,
+      facing: 1,
+      spinRad: 0,
+      waddlePhase: extra.animTimeSec * 4,
+      squashX: 1,
+      squashY: 1,
+      kind: 'player',
+      expression: 'smug',
+      bumpActive: false,
+      stunned: false,
+      redCrestChargeRatio: 0,
+      animTimeSec: extra.animTimeSec,
+      scaleMult: 1.05,
+      skin: g.skin,
+      isGhost: true,
+      ghostName: g.name,
+    });
+
+    ctx.fillStyle = COMIC_PALETTE.outline;
+    ctx.font = '800 13.5px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.fillText(`“这口泉我霸占了 ${Math.max(1, Math.round(g.soakSec))} 秒，你敢来抢吗？”`, width / 2, 366, card.w - 44);
+    ctx.fillStyle = '#475569';
+    ctx.font = '700 12px sans-serif';
+    ctx.fillText(`同种子同喷口公平开抢 · 对手操作 1:1 幽灵回放`, width / 2, 396);
+
+    drawStickerButton(
+      ctx,
+      HOME_UI.preStartBtn,
+      COMIC_PALETTE.accentMustard,
+      COMIC_PALETTE.outline,
+      STRINGS_ZH.title.pkAcceptBtn,
+      '900 19px "PingFang SC", "Microsoft YaHei", sans-serif',
+    );
+    ctx.restore();
+    return;
+  }
+
   if (sub === 'daily') {
     const todayKey = extra.dailyDateKey ?? getLocalDateKey();
     const spec = buildDailyChallengeSpec(todayKey);
@@ -695,22 +761,26 @@ export function drawResultOverlay(
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   const headline =
-    match.mode === 'endless'
-      ? '无尽乱斗账单'
-      : match.mode === 'daily'
-        ? wonRace
-          ? '📅 今日挑战制霸！'
-          : '📅 今日挑战战报'
-        : match.mode === 'tutorial'
+    world.ghostChallenge
+      ? wonRace
+        ? `⚔️ 击败好友 ${world.ghostChallenge.name}！`
+        : `⚔️ 差一点赢 ${world.ghostChallenge.name}！`
+      : match.mode === 'endless'
+        ? '无尽乱斗账单'
+        : match.mode === 'daily'
           ? wonRace
-            ? `教学 ${match.stageId} 通关！`
-            : '再试一次吧！'
-          : wonRace
-            ? `${stage.shortName} 制霸成功！`
-            : match.endReason === 'rival_full'
-              ? '被对手抢先满 100！'
-              : '时间到，惜败！';
-  ctx.fillText(headline, width / 2, 108);
+            ? '📅 今日挑战制霸！'
+            : '📅 今日挑战战报'
+          : match.mode === 'tutorial'
+            ? wonRace
+              ? `教学 ${match.stageId} 通关！`
+              : '再试一次吧！'
+            : wonRace
+              ? `${stage.shortName} 制霸成功！`
+              : match.endReason === 'rival_full'
+                ? '被对手抢先满 100！'
+                : '时间到，惜败！';
+  ctx.fillText(headline, width / 2, 98);
 
   // Sequential popping stars + score/race comparison
   if (match.mode === 'stage' || match.mode === 'tutorial') {
@@ -843,10 +913,13 @@ export function drawResultOverlay(
     ctx.textAlign = 'center';
     const seedSuffix =
       extra.lastMatchSeeds && extra.lastMatchSeeds > 0
-        ? ` · 🌻+${extra.lastMatchSeeds}${extra.lastFirstWinDoubled ? '(首胜×2)' : ''}`
+        ? ` · 🌻+${extra.lastMatchSeeds}${extra.lastFirstWinDoubled ? '(×2)' : ''}`
         : '';
+    const pkSummary = world.ghostChallenge
+      ? `你把 ${world.ghostChallenge.name} 轰飞了 ${world.ghostHitCount} 次！${seedSuffix}`
+      : `占泉 ${match.soakSec.toFixed(1)}s · 堵泉 ${match.plugCount} · 坑飞 ${match.sabotageCount}${seedSuffix}`;
     ctx.fillText(
-      `占泉 ${match.soakSec.toFixed(1)}s · 堵泉 ${match.plugCount} · 坑飞 ${match.sabotageCount}${seedSuffix}`,
+      pkSummary,
       width / 2,
       sumY,
     );
@@ -968,6 +1041,17 @@ export function drawResultOverlay(
       COMIC_PALETTE.outline,
       STRINGS_ZH.assist.skipLevelBtn,
       '800 12.5px "PingFang SC", "Microsoft YaHei", sans-serif',
+    );
+  }
+
+  if (extra.hasReplayToShare) {
+    drawStickerButton(
+      ctx,
+      ui.shareBtn,
+      extra.pkShareToast ? '#BBF7D0' : '#E0F2FE',
+      COMIC_PALETTE.outline,
+      extra.pkShareToast ?? STRINGS_ZH.result.sharePkBtn,
+      '800 13px "PingFang SC", "Microsoft YaHei", sans-serif',
     );
   }
 

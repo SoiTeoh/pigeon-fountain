@@ -8,7 +8,7 @@ import {
   type PropState,
 } from './rules';
 import { pushFloatingText, rivalFeatherSpec, spawnParticleBurst, spawnPropDebrisParticles } from './worldFx';
-import type { BonusPickup, FloatingText, Particle, PigeonBody, RivalBird } from './worldTypes';
+import type { BonusPickup, FloatingText, Particle, PigeonBody, RivalBird, WorldStepInput } from './worldTypes';
 
 export interface RivalStepResult {
   redCrestCharged: boolean;
@@ -93,6 +93,7 @@ export function stepRivalsMovement(
   gravMult = 1,
   aiReactionDelayBonusSec = 0,
   bossKind?: BossKind,
+  ghostInput?: WorldStepInput | null,
 ): { redCrestCharged: boolean; rivalBumpedPlayer: boolean } {
   let redCrestCharged = false;
   let rivalBumpedPlayer = false;
@@ -130,6 +131,58 @@ export function stepRivalsMovement(
     if (r.plugSlotIndex !== null) {
       r.vx = 0;
       r.waddlePhase += dtSec * 8;
+      continue;
+    }
+
+    if (r.isGhost && ghostInput) {
+      if (!r.airborne && r.stunTimerSec <= 0) {
+        if (ghostInput.jumpPressed) {
+          r.airborne = true;
+          r.isJumpingToPlug = true;
+          r.vy = t.pigeon.jumpSpeed;
+          r.squashX = 0.84;
+          r.squashY = 1.22;
+        } else if (ghostInput.bumpPressed && r.bumpCooldownSec <= 0) {
+          r.bumpCooldownSec = t.pigeon.bumpCooldownSec;
+          const dir: -1 | 1 = player.x >= r.x ? 1 : -1;
+          r.facing = dir;
+          r.vx = dir * 230;
+          r.squashX = 1.28;
+          r.squashY = 0.82;
+          if (!player.airborne && Math.abs(player.x - r.x) <= t.pigeon.bumpReachPx) {
+            rivalBumpedPlayer = true;
+            player.vx = dir * t.aiTiers[3].bumpKnockbackSpeed;
+            player.knockbackTimerSec = 0.25;
+            player.squashX = 0.78;
+            player.squashY = 1.22;
+            spawnParticleBurst(particles, fxRng, player.x, t.scene.groundY - 22, 6, 'feather_dark', '#334155', 60, 150);
+            pushFloatingText(floats, t, player.x, t.scene.groundY - 64, '被好友顶开啦！', '#38bdf8', 1.0);
+          }
+        }
+        let gDir: -1 | 0 | 1 = ghostInput.moveDir;
+        if (gDir === 0 && ghostInput.moveTargetX !== undefined && ghostInput.moveTargetX !== null) {
+          const dx = ghostInput.moveTargetX - r.x;
+          if (Math.abs(dx) > 6) gDir = dx > 0 ? 1 : -1;
+        }
+        if (gDir !== 0 && !r.airborne) {
+          r.facing = gDir;
+          r.vx = gDir * t.pigeon.playerMaxSpeed;
+          r.waddlePhase += dtSec * 14;
+        } else if (!r.airborne) {
+          r.vx -= r.vx * Math.min(1, t.pigeon.groundDrag * dtSec);
+        }
+      } else if (r.airborne) {
+        if (ghostInput.slamPressed) {
+          r.isJumpingToPlug = true;
+          r.vy = Math.max(r.vy, 540);
+        }
+        r.vy += t.pigeon.gravity * gravMult * dtSec;
+        if (!r.isJumpingToPlug) {
+          r.spinRad -= 15 * dtSec;
+        }
+      } else {
+        r.vx -= r.vx * Math.min(1, 3.6 * dtSec);
+      }
       continue;
     }
 
@@ -388,7 +441,8 @@ function applyBumpHitToRivals(
   t: Tuning,
   stage?: StageConfig,
   bumpKnockbackMult = 1,
-): void {
+): boolean {
+  let ghostHit = false;
   for (const r of targets) {
     if (stage?.bossKind === 'big_white' && r.id === 0) {
       r.squashX = 1.12;
@@ -396,6 +450,7 @@ function applyBumpHitToRivals(
       pushFloatingText(floats, t, r.x, t.scene.groundY - 76, '推不动！去堵泉！', '#fde047', 1.05);
       continue;
     }
+    if (r.isGhost) ghostHit = true;
     const knockMult =
       r.archetype === 'sparrow'
         ? t.pigeon.sparrowKnockbackMult
@@ -416,6 +471,7 @@ function applyBumpHitToRivals(
   if (targets.length >= 2) {
     pushFloatingText(floats, t, player.x, t.scene.groundY - 68, '一锅端！', '#fde047', 1.12);
   }
+  return ghostHit;
 }
 
 export function performPlayerBump(
@@ -427,7 +483,7 @@ export function performPlayerBump(
   t: Tuning,
   stage?: StageConfig,
   bumpKnockbackMult = 1,
-): { bumpedHit: boolean; bumpedWhiff: boolean; shakeMagDelta: number } {
+): { bumpedHit: boolean; bumpedWhiff: boolean; shakeMagDelta: number; ghostHit: boolean } {
   player.bumpCooldownSec = t.pigeon.bumpCooldownSec;
   player.bumpAnimSec = 0.22;
 
@@ -458,10 +514,10 @@ export function performPlayerBump(
   player.squashY = 0.8;
 
   if (targets.length > 0) {
-    applyBumpHitToRivals(player, targets, dashDir, particles, floats, fxRng, t, stage, bumpKnockbackMult);
-    return { bumpedHit: true, bumpedWhiff: false, shakeMagDelta: 3 };
+    const ghostHit = applyBumpHitToRivals(player, targets, dashDir, particles, floats, fxRng, t, stage, bumpKnockbackMult);
+    return { bumpedHit: true, bumpedWhiff: false, shakeMagDelta: 3, ghostHit };
   }
-  return { bumpedHit: false, bumpedWhiff: true, shakeMagDelta: 0 };
+  return { bumpedHit: false, bumpedWhiff: true, shakeMagDelta: 0, ghostHit: false };
 }
 
 export function applyDashBumpCollision(
@@ -473,7 +529,7 @@ export function applyDashBumpCollision(
   t: Tuning,
   stage?: StageConfig,
   bumpKnockbackMult = 1,
-): boolean {
+): { hit: boolean; ghostHit: boolean } {
   const hitRadius = t.pigeon.radius + 26;
   const targets = rivals.filter(
     (r) =>
@@ -482,7 +538,7 @@ export function applyDashBumpCollision(
       r.stunTimerSec <= 0 &&
       Math.abs(r.x - player.x) <= hitRadius,
   );
-  if (targets.length === 0) return false;
-  applyBumpHitToRivals(player, targets, player.facing, particles, floats, fxRng, t, stage, bumpKnockbackMult);
-  return true;
+  if (targets.length === 0) return { hit: false, ghostHit: false };
+  const ghostHit = applyBumpHitToRivals(player, targets, player.facing, particles, floats, fxRng, t, stage, bumpKnockbackMult);
+  return { hit: true, ghostHit };
 }

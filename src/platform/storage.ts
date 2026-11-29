@@ -38,6 +38,7 @@ export interface PlayerProgress {
   readonly dailyPlaysUsed: number;
   readonly dailyBonusPlays: number;
   readonly dailyBestScore: number;
+  readonly nickname: string;
 }
 
 const PROGRESS_STORAGE_KEY = 'pigeon_fountain_progress_v2';
@@ -87,6 +88,7 @@ export function createInitialProgress(): PlayerProgress {
     dailyPlaysUsed: 0,
     dailyBonusPlays: 0,
     dailyBestScore: 0,
+    nickname: '神秘坏鸽',
   };
 }
 
@@ -180,6 +182,10 @@ export function sanitizeProgress(raw: unknown): PlayerProgress {
     dailyPlaysUsed: sanitizeScore(obj.dailyPlaysUsed),
     dailyBonusPlays: sanitizeScore(obj.dailyBonusPlays),
     dailyBestScore: sanitizeScore(obj.dailyBestScore),
+    nickname:
+      typeof obj.nickname === 'string' && obj.nickname.trim().length > 0
+        ? obj.nickname.trim().slice(0, 12)
+        : '神秘坏鸽',
   };
 }
 

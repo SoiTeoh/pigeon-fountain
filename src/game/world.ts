@@ -1,5 +1,8 @@
 import { tuning, type StageConfig, type Tuning } from '../config/tuning';
+import { toWorldStepInput } from '../core/input';
+import { ReplayPlayer } from '../core/replay';
 import { generateRandomSeed, hashState, mulberry32, normalizeSeed } from '../core/rng';
+import type { GhostChallengeSpec } from '../meta/ghost';
 import type { GameMode, StageId } from '../platform/storage';
 import { formatPluggedByRival, formatPluggedRival, STRINGS_ZH } from '../content/strings.zh';
 import { createInitialPlugState, findPluggableNozzle, startPlugOnNozzle, stepPlugState, type PlugState } from './plug';
@@ -15,6 +18,7 @@ export interface WorldOptions {
   readonly aiReactionDelayBonusSec?: number;
   readonly assistEnabled?: boolean;
   readonly dailyDateKey?: string;
+  readonly ghostChallenge?: GhostChallengeSpec;
 }
 
 export class PigeonFountainWorld {
@@ -23,6 +27,10 @@ export class PigeonFountainWorld {
   readonly seed: number;
   readonly aiReactionDelayBonusSec: number;
   readonly assistEnabled: boolean;
+  readonly ghostChallenge: GhostChallengeSpec | null;
+  ghostHitCount = 0;
+  private ghostReplay: ReplayPlayer | null = null;
+  private ghostFrameIdx = 0;
   match: MatchState;
   props: PropState[];
   plug: PlugState = createInitialPlugState();
@@ -67,6 +75,7 @@ export class PigeonFountainWorld {
     this.seed = seed !== undefined ? normalizeSeed(seed) : generateRandomSeed();
     this.aiReactionDelayBonusSec = options.aiReactionDelayBonusSec ?? 0;
     this.assistEnabled = options.assistEnabled ?? false;
+    this.ghostChallenge = options.ghostChallenge ?? null;
     this.simRng = mulberry32(this.seed);
     this.fxRng = mulberry32(this.seed ^ 0xa5a5a5a5);
     this.stage = getStageForMatch(mode, stageId, campaignLevel, options.dailyDateKey);
@@ -92,6 +101,19 @@ export class PigeonFountainWorld {
       knockbackTimerSec: 0,
     };
     this.rivals = createRivalBirds(this.stage, t);
+    if (this.ghostChallenge && this.rivals[0]) {
+      this.rivals[0].isGhost = true;
+      this.rivals[0].ghostName = this.ghostChallenge.name;
+      this.rivals[0].ghostSkin = this.ghostChallenge.skin;
+      this.ghostReplay = new ReplayPlayer({
+        v: 1,
+        mode: this.ghostChallenge.mode,
+        stageId: this.ghostChallenge.stageId,
+        seed: this.ghostChallenge.seed,
+        totalFrames: this.ghostChallenge.totalFrames,
+        frames: [...this.ghostChallenge.frames],
+      });
+    }
 
     if (mode === 'tutorial') {
       if (stageId === 1 && this.rivals[0]) {
@@ -247,6 +269,11 @@ export class PigeonFountainWorld {
       }
     }
 
+    const ghostStepInput =
+      this.ghostReplay && !this.ghostReplay.isFinished(this.ghostFrameIdx)
+        ? toWorldStepInput(this.ghostReplay.getFrameInput(this.ghostFrameIdx++))
+        : null;
+
     const aiMoveRes = stepRivalsMovement(
       this.rivals,
       this.player,
@@ -260,6 +287,7 @@ export class PigeonFountainWorld {
       gravMult,
       this.aiReactionDelayBonusSec,
       this.stage.bossKind,
+      ghostStepInput,
     );
     const redCrestCharged = aiMoveRes.redCrestCharged;
     if (aiMoveRes.rivalBumpedPlayer) {
@@ -306,14 +334,13 @@ export class PigeonFountainWorld {
       );
       bumpedHit = bumpRes.bumpedHit;
       bumpedWhiff = bumpRes.bumpedWhiff;
+      if (bumpRes.ghostHit) this.ghostHitCount += 1;
       this.shakeMag = Math.max(this.shakeMag, bumpRes.shakeMagDelta);
       if (bumpRes.bumpedHit) {
         this.hitStopTimerSec = Math.max(this.hitStopTimerSec, this.t.props.hitStopSec);
       }
-    } else if (
-      this.player.bumpAnimSec > 0.04 &&
-      !this.player.airborne &&
-      applyDashBumpCollision(
+    } else if (this.player.bumpAnimSec > 0.04 && !this.player.airborne) {
+      const dashRes = applyDashBumpCollision(
         this.player,
         this.rivals,
         this.particles,
@@ -322,11 +349,13 @@ export class PigeonFountainWorld {
         this.t,
         this.stage,
         assistBumpMult,
-      )
-    ) {
-      bumpedHit = true;
-      this.shakeMag = Math.max(this.shakeMag, 3);
-      this.hitStopTimerSec = Math.max(this.hitStopTimerSec, this.t.props.hitStopSec);
+      );
+      if (dashRes.hit) {
+        bumpedHit = true;
+        if (dashRes.ghostHit) this.ghostHitCount += 1;
+        this.shakeMag = Math.max(this.shakeMag, 3);
+        this.hitStopTimerSec = Math.max(this.hitStopTimerSec, this.t.props.hitStopSec);
+      }
     }
 
     // Integrate positions
@@ -626,6 +655,7 @@ export class PigeonFountainWorld {
           ) {
             aiHitByPlugSurge = true;
             sabotageCount += 1;
+            if (rival.isGhost) this.ghostHitCount += 1;
             this.player.smugTimerSec = 0.6;
             this.plugCallout = {
               text: formatPluggedRival(rival.archetype),
@@ -714,6 +744,7 @@ export class PigeonFountainWorld {
       const rival = this.rivals.find((r) => r.id === hit.rivalId);
       const nozzle = this.match.nozzles[hit.slotIndex];
       if (rival && nozzle) {
+        if (rival.isGhost) this.ghostHitCount += 1;
         this.shakeMag = Math.max(
           this.shakeMag,
           launchRivalFromFountain(rival, nozzle.x, nozzle.tiltDeg, false, this.props, this.particles, this.floats, this.fxRng, this.t),
@@ -726,6 +757,7 @@ export class PigeonFountainWorld {
       const rival = this.rivals.find((r) => r.id === hit.rivalId);
       const nozzle = this.match.nozzles[hit.slotIndex];
       if (rival && nozzle) {
+        if (rival.isGhost) this.ghostHitCount += 1;
         this.shakeMag = Math.max(
           this.shakeMag,
           launchRivalFromFountain(rival, nozzle.x, nozzle.tiltDeg, false, this.props, this.particles, this.floats, this.fxRng, this.t),

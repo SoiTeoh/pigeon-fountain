@@ -3,7 +3,7 @@ import { tuning } from './config/tuning';
 import { getCampaignLevel } from './content/levels/campaign';
 import { STRINGS_ZH } from './content/strings.zh';
 import { InputController, toWorldStepInput } from './core/input';
-import { ReplayRecorder } from './core/replay';
+import { ReplayRecorder, type ReplayData } from './core/replay';
 import { generateRandomSeed } from './core/rng';
 import { SoundEngine } from './game/audio';
 import {
@@ -24,6 +24,13 @@ import {
   SKINS,
   type BadDeedId,
 } from './meta/economy';
+import {
+  buildGhostChallengeFromReplay,
+  buildPkShareText,
+  decodeGhostToken,
+  encodeGhostToken,
+  type GhostChallengeSpec,
+} from './meta/ghost';
 import {
   applyCampaignCompletion,
   applyDailyCompletion,
@@ -131,6 +138,14 @@ async function main(): Promise<void> {
   let lastMatchSeeds = 0;
   let lastFirstWinDoubled = false;
   let lastNewDeeds: readonly BadDeedId[] = [];
+  let lastFinalReplay: ReplayData | null = null;
+  let pkShareToast: string | null = null;
+  const rawPkToken = params.get('pk');
+  let pendingGhost: GhostChallengeSpec | null = rawPkToken ? decodeGhostToken(rawPkToken) : null;
+  let activeGhostChallenge: GhostChallengeSpec | null = null;
+  if (pendingGhost) {
+    homeSubView = 'pk';
+  }
 
   function measureSafeTopPx(): number {
     try {
@@ -214,15 +229,24 @@ async function main(): Promise<void> {
     stageId: StageId = selectedStageId,
     campaignIdx: number = selectedCampaignLevel,
     enableAssist = assistActive,
+    ghostChallenge: GhostChallengeSpec | null = activeGhostChallenge,
   ): void {
     sound.unlock();
     gameMode = mode;
     selectedStageId = stageId;
+    activeGhostChallenge = ghostChallenge;
+    lastFinalReplay = null;
+    pkShareToast = null;
     let aiReactionDelayBonusSec = 0;
     let useAssist = false;
     let dailyDateKeyArg: string | undefined;
-    let matchSeed = generateRandomSeed();
-    if (mode === 'stage') {
+    let matchSeed = ghostChallenge ? ghostChallenge.seed : generateRandomSeed();
+    if (ghostChallenge) {
+      dailyDateKeyArg = ghostChallenge.dailyDateKey;
+      if (ghostChallenge.campaignLevel) {
+        selectedCampaignLevel = ghostChallenge.campaignLevel;
+      }
+    } else if (mode === 'stage') {
       selectedCampaignLevel = Math.max(1, Math.min(24, Math.round(campaignIdx)));
       mapChapter = (Math.ceil(selectedCampaignLevel / 8) as 1 | 2 | 3) || 1;
       const losses = progress.consecutiveLosses[selectedCampaignLevel] ?? 0;
@@ -242,6 +266,7 @@ async function main(): Promise<void> {
       aiReactionDelayBonusSec,
       assistEnabled: useAssist,
       dailyDateKey: dailyDateKeyArg,
+      ghostChallenge: ghostChallenge ?? undefined,
     });
     replayRecorder = new ReplayRecorder(mode, stageId, matchSeed);
     soakAudioAcc = 0;
@@ -274,6 +299,7 @@ async function main(): Promise<void> {
 
   function returnToHome(): void {
     clearInputs();
+    activeGhostChallenge = null;
     if (gameMode === 'tutorial') {
       gameMode = 'stage';
       selectedStageId = 1;
@@ -324,7 +350,7 @@ async function main(): Promise<void> {
         const botPt = { x: pt.x, y: pt.y - layout.bottomOffsetY };
         if (hitRect(botPt, HOME_UI.ctaBtn)) {
           sound.playUiClick();
-          startNewGame('stage', selectedStageId);
+          startNewGame('stage', selectedStageId, selectedCampaignLevel, assistActive, null);
           return;
         }
         if (hitRect(botPt, HOME_UI.navMapBtn)) {
@@ -334,18 +360,34 @@ async function main(): Promise<void> {
         }
         if (hitRect(botPt, HOME_UI.navEndlessBtn)) {
           sound.playUiClick();
-          startNewGame('endless', 1);
+          startNewGame('endless', 1, selectedCampaignLevel, false, null);
           return;
         }
         if (hitRect(botPt, HOME_UI.navTutorialBtn)) {
           sound.playUiClick();
-          startNewGame('tutorial', 1);
+          startNewGame('tutorial', 1, selectedCampaignLevel, false, null);
           return;
         }
         return;
       }
 
       const opt = { x: pt.x, y: pt.y - layout.overlayOffsetY };
+      if (homeSubView === 'pk' && pendingGhost) {
+        if (hitRect(opt, HOME_UI.preBackBtn)) {
+          sound.playUiClick();
+          pendingGhost = null;
+          homeSubView = 'home';
+          return;
+        }
+        if (hitRect(opt, HOME_UI.preStartBtn)) {
+          sound.playUiClick();
+          const g = pendingGhost;
+          pendingGhost = null;
+          startNewGame(g.mode, g.stageId, g.campaignLevel ?? 1, false, g);
+        }
+        return;
+      }
+
       if (homeSubView === 'daily') {
         if (hitRect(opt, HOME_UI.preBackBtn)) {
           sound.playUiClick();
@@ -355,7 +397,7 @@ async function main(): Promise<void> {
         const rem = getDailyRemainingPlays(progress, getLocalDateKey());
         if (rem > 0 && hitRect(opt, HOME_UI.preStartBtn)) {
           sound.playUiClick();
-          startNewGame('daily', 1);
+          startNewGame('daily', 1, selectedCampaignLevel, false, null);
         }
         return;
       }
@@ -515,6 +557,27 @@ async function main(): Promise<void> {
       } else if (hitRect(opt, rightBtn)) {
         sound.playUiClick();
         returnToHome();
+      } else if (lastFinalReplay && hitRect(opt, ui.shareBtn)) {
+        sound.playUiClick();
+        const spec = buildGhostChallengeFromReplay(lastFinalReplay, {
+          name: progress.nickname,
+          skin: progress.equippedSkin,
+          soakSec: world.match.soakSec,
+          playerControl: world.match.playerControl,
+          campaignLevel: world.stage.campaignIndex,
+          dailyDateKey: world.match.mode === 'daily' ? getLocalDateKey() : undefined,
+        });
+        const shareUrl = `${window.location.origin}${window.location.pathname}?pk=${encodeGhostToken(spec)}`;
+        const shareText = buildPkShareText(world.match.soakSec, shareUrl);
+        pkShareToast = STRINGS_ZH.result.sharePkCopied;
+        try {
+          if (navigator.clipboard?.writeText) {
+            void navigator.clipboard.writeText(shareText);
+          }
+        } catch {
+          // Clipboard optional in restricted contexts
+        }
+        return;
       } else if (
         world.match.mode === 'stage' &&
         !didPlayerWinRace(world.match) &&
@@ -894,7 +957,7 @@ async function main(): Promise<void> {
     }
 
     if (world.match.finished) {
-      replayRecorder?.finalize(world.getStateHash());
+      lastFinalReplay = replayRecorder?.finalize(world.getStateHash()) ?? null;
       resultAnimSec = 0;
       if (!worstSnapshot && pendingSnapPriority === 0) {
         pendingSnapPriority = 1;
@@ -1084,6 +1147,9 @@ async function main(): Promise<void> {
         lastFirstWinDoubled,
         lastNewDeeds,
         dailyDateKey: getLocalDateKey(),
+        pendingGhost,
+        pkShareToast,
+        hasReplayToShare: Boolean(lastFinalReplay),
       },
       activeTuning,
     );

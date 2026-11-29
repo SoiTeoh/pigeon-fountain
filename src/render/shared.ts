@@ -2,6 +2,7 @@ import type { StageThemeId, Tuning } from '../config/tuning';
 import type { InputMethod, JoystickVisualState } from '../core/input';
 import type { ScreenMode } from '../game/rules';
 import type { BadDeedId } from '../meta/economy';
+import type { GhostChallengeSpec } from '../meta/ghost';
 import type { GameMode, PlayerProgress, StageId } from '../platform/storage';
 
 export interface CameraView {
@@ -36,7 +37,7 @@ export function computeViewportLayout(
   };
 }
 
-export type HomeSubView = 'home' | 'map' | 'prelevel' | 'coop' | 'daily';
+export type HomeSubView = 'home' | 'map' | 'prelevel' | 'coop' | 'daily' | 'pk';
 
 export const HOME_UI = {
   dailyBtn: { x: 14, y: 8, w: 152, h: 30, r: 15 },
@@ -69,8 +70,8 @@ export const HOME_UI = {
   preAssistBtn: { x: 44, y: 416, w: 146, h: 36, r: 10 },
   preSkipBtn: { x: 200, y: 416, w: 146, h: 36, r: 10 },
   preStartBtn: { x: 54, y: 466, w: 282, h: 56, r: 16 },
-  resultAssistBtn: { x: 52, y: 512, w: 158, h: 32, r: 10 },
-  resultSkipBtn: { x: 218, y: 512, w: 120, h: 32, r: 10 },
+  resultAssistBtn: { x: 52, y: 490, w: 158, h: 30, r: 10 },
+  resultSkipBtn: { x: 218, y: 490, w: 120, h: 30, r: 10 },
 } as const;
 
 export interface PolaroidSnapshot {
@@ -109,6 +110,9 @@ export interface RenderExtra {
   readonly lastFirstWinDoubled?: boolean;
   readonly lastNewDeeds?: readonly BadDeedId[];
   readonly dailyDateKey?: string;
+  readonly pendingGhost?: GhostChallengeSpec | null;
+  readonly pkShareToast?: string | null;
+  readonly hasReplayToShare?: boolean;
 }
 
 export const COMIC_PALETTE = {

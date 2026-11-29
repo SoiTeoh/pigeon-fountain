@@ -1,4 +1,5 @@
 import type { AiArchetype, AiTier, StageConfig, Tuning } from '../config/tuning';
+import type { SkinId } from '../meta/economy';
 import { clamp, type AiIntent, type FountainPhase, type Occupant, type RedCrestPhase } from './rules';
 
 export type PlayerExpression = 'smug' | 'bliss' | 'panic' | 'bump' | 'launched' | 'jump';
@@ -44,6 +45,9 @@ export interface RivalBird extends PigeonBody {
   redCrestTimerSec: number;
   redCrestCooldownSec: number;
   redCrestDir: -1 | 1;
+  isGhost?: boolean;
+  ghostName?: string;
+  ghostSkin?: SkinId;
 }
 
 export interface Particle {

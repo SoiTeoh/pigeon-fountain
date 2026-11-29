@@ -22,6 +22,8 @@ export interface DrawBirdOptions {
   scaleMult?: number;
   isBoss?: boolean;
   skin?: SkinId;
+  isGhost?: boolean;
+  ghostName?: string;
 }
 
 const BIRD_COLORS: Record<
@@ -60,7 +62,7 @@ const BIRD_COLORS: Record<
 
 export function drawBird(ctx: CanvasRenderingContext2D, opts: DrawBirdOptions): void {
   const scale = (opts.kind === 'sparrow' ? 0.74 : 1) * (opts.scaleMult ?? 1);
-  const cols = BIRD_COLORS[opts.kind];
+  const cols = opts.isGhost ? BIRD_COLORS.player : BIRD_COLORS[opts.kind];
   const isAir = Boolean(opts.airborne);
   const isSitting = Boolean(opts.sittingOnWater) && !isAir;
   const isWet = Boolean(opts.wetSlump);
@@ -71,6 +73,9 @@ export function drawBird(ctx: CanvasRenderingContext2D, opts: DrawBirdOptions): 
   const floatBob = isSitting ? Math.sin(opts.animTimeSec * 8) * 1.8 : 0;
 
   ctx.save();
+  if (opts.isGhost) {
+    ctx.globalAlpha = 0.88;
+  }
   const waddleTilt = opts.spinRad !== 0 ? 0 : Math.sin(opts.waddlePhase) * 0.09;
   ctx.translate(opts.x, opts.y - 21 * scale + walkBob + floatBob);
   ctx.rotate(opts.spinRad + waddleTilt);
@@ -135,8 +140,8 @@ export function drawBird(ctx: CanvasRenderingContext2D, opts: DrawBirdOptions): 
   ctx.ellipse(2, -3, 10, 4.5, -0.15, 0, Math.PI * 2);
   ctx.fill();
 
-  // Iridescent collar on 黑小坏 (player)
-  if (opts.kind === 'player') {
+  // Iridescent collar on 黑小坏 (player) or ghost friend
+  if (opts.kind === 'player' || opts.isGhost) {
     const neck = ctx.createLinearGradient(0, -14, 14, 2);
     neck.addColorStop(0, '#A855F7');
     neck.addColorStop(1, '#06B6D4');
@@ -354,7 +359,7 @@ export function drawBird(ctx: CanvasRenderingContext2D, opts: DrawBirdOptions): 
   }
 
   // Head/eye skins for player (drawn cleanly over head & eye)
-  if (opts.kind === 'player') {
+  if (opts.kind === 'player' || opts.isGhost) {
     if (opts.skin === 'sunglasses') {
       ctx.fillStyle = '#0F172A';
       ctx.strokeStyle = COMIC_PALETTE.outline;
@@ -435,6 +440,24 @@ export function drawBird(ctx: CanvasRenderingContext2D, opts: DrawBirdOptions): 
   }
 
   ctx.restore();
+
+  if (opts.isGhost && opts.ghostName) {
+    ctx.save();
+    ctx.translate(opts.x, opts.y - (opts.stunned ? 74 : 58) * scale);
+    ctx.fillStyle = 'rgba(14, 165, 233, 0.92)';
+    ctx.strokeStyle = COMIC_PALETTE.outline;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(-36, -10, 72, 18, 9);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '800 9.5px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`⚔️ ${opts.ghostName}`, 0, -1, 66);
+    ctx.restore();
+  }
 
   // Overhead dizzy ring (> □ <) when stunned
   if (opts.stunned) {

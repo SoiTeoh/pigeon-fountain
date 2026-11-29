@@ -36,6 +36,12 @@ import {
   computeDailyChallengeScore,
 } from '../src/meta/daily';
 import {
+  buildGhostChallengeFromReplay,
+  decodeGhostToken,
+  encodeGhostToken,
+} from '../src/meta/ghost';
+import { ReplayRecorder } from '../src/core/replay';
+import {
   computeMatchSeedReward,
   evaluateNewlyUnlockedDeeds,
 } from '../src/meta/economy';
@@ -1387,5 +1393,53 @@ describe('Stage progression, stars, and storage adapter', () => {
     expect(dScore).toBe(800 + 160 + 40 + 120);
     prog = applyDailyCompletion(prog, '2026-11-29', dScore);
     expect(prog.dailyBestScore).toBe(dScore);
+  });
+
+  it('implements M4-3 friend PK ghost replay: base64url token roundtrip, deterministic ghost rival & hit tracking', () => {
+    const rec = new ReplayRecorder('stage', 1, 778899);
+    for (let i = 0; i < 60; i++) {
+      rec.recordFrame({
+        moveAxis: i < 30 ? -1 : 1,
+        moveTargetX: null,
+        action: i === 20,
+        jump: i === 40,
+      });
+    }
+    const replay = rec.finalize();
+    const spec = buildGhostChallengeFromReplay(replay, {
+      name: '小明鸽',
+      skin: 'gold_chain',
+      soakSec: 18.4,
+      playerControl: 76,
+      campaignLevel: 3,
+    });
+    const token = encodeGhostToken(spec);
+    const decoded = decodeGhostToken(token);
+    expect(decoded).not.toBeNull();
+    expect(decoded!.name).toBe('小明鸽');
+    expect(decoded!.skin).toBe('gold_chain');
+    expect(decoded!.seed).toBe(778899);
+    expect(decoded!.campaignLevel).toBe(3);
+    expect(decodeGhostToken('invalid-token-!')).toBeNull();
+
+    const pkWorld = new PigeonFountainWorld('stage', 1, tuning, decoded!.seed, decoded!.campaignLevel, {
+      ghostChallenge: decoded!,
+    });
+    expect(pkWorld.ghostChallenge?.name).toBe('小明鸽');
+    expect(pkWorld.rivals[0].isGhost).toBe(true);
+    expect(pkWorld.rivals[0].ghostSkin).toBe('gold_chain');
+
+    const startGhostX = pkWorld.rivals[0].x;
+    for (let i = 0; i < 15; i++) {
+      pkWorld.step({ moveDir: 0, bumpPressed: false, jumpPressed: false }, tuning.loop.fixedDtMs);
+    }
+    expect(pkWorld.rivals[0].x).toBeLessThan(startGhostX);
+
+    // Player bump on ghost increments ghostHitCount
+    pkWorld.player.x = pkWorld.rivals[0].x - 36;
+    pkWorld.player.facing = 1;
+    pkWorld.rivals[0].airborne = false;
+    pkWorld.step({ moveDir: 0, bumpPressed: true, jumpPressed: false }, tuning.loop.fixedDtMs);
+    expect(pkWorld.ghostHitCount).toBe(1);
   });
 });
